@@ -1,0 +1,46 @@
+import { trackEvent } from '../telemetry'
+import type { ShareErrorCode } from './sharesApi'
+import type { LinkRole } from './shareRecords'
+import type { SharedRole } from './vaultAccess'
+
+/** Product analytics of sharing (TOL-237, TOL-431). No addresses, logins, ids or note paths. */
+
+export type ShareScopeKind = 'note' | 'vault'
+export type InviteeKind = 'email' | 'github'
+
+export function trackShareInvited(scope: ShareScopeKind, role: SharedRole, invitee: InviteeKind): void {
+  trackEvent('share_invite_sent', { scope, role, invitee })
+}
+
+export function trackShareInviteFailed(scope: ShareScopeKind, reason: ShareErrorCode): void {
+  trackEvent('share_invite_failed', { scope, reason })
+}
+
+export function trackShareRoleChanged(scope: ShareScopeKind, role: SharedRole): void {
+  trackEvent('share_role_changed', { scope, role })
+}
+
+export function trackShareRevoked(scope: ShareScopeKind): void {
+  trackEvent('share_revoked', { scope })
+}
+
+export function trackSharedWithMeOpened(scope: ShareScopeKind, role: SharedRole): void {
+  trackEvent('shared_with_me_opened', { scope, role })
+}
+
+/** The owner was shown that full vault access adds a paid seat, and what they chose. */
+export function trackShareSeat(choice: 'prompted' | 'confirmed' | 'cancelled'): void {
+  trackEvent('share_seat_confirmation', { choice })
+}
+
+export function trackShareLinkSet(role: LinkRole): void {
+  trackEvent('share_link_set', { role })
+}
+
+export function trackShareLinkRevoked(): void {
+  trackEvent('share_link_revoked', {})
+}
+
+export function trackShareLinkCopied(role: LinkRole): void {
+  trackEvent('share_link_copied', { role })
+}

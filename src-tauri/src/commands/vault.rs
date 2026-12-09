@@ -2,6 +2,7 @@ mod attachment_cmds;
 mod boundary;
 mod file_cmds;
 mod frontmatter_cmds;
+mod layout_cmds;
 mod lifecycle_cmds;
 mod rename_cmds;
 mod scan_cmds;
@@ -11,10 +12,18 @@ pub use attachment_cmds::*;
 pub(super) use boundary::VaultBoundary;
 pub use file_cmds::*;
 pub use frontmatter_cmds::*;
+pub use layout_cmds::*;
 pub use lifecycle_cmds::*;
 pub use rename_cmds::*;
 pub use scan_cmds::*;
 pub use view_cmds::*;
+
+// Keep vault callers' flattened Result boundary; scheduling is shared by commands.
+async fn off_main_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    super::blocking::run_blocking(work).await?
+}
 
 #[cfg(test)]
 mod tests {
@@ -58,6 +67,7 @@ mod tests {
             order: None,
             sort: None,
             list_properties_display: vec![],
+            presentation: None,
             filters: crate::vault::FilterGroup::All(vec![]),
         }
     }
@@ -144,29 +154,33 @@ mod tests {
         assert!(content.contains("Status: Active"));
     }
 
-    #[test]
-    fn test_reload_vault_entry_reads_from_disk() {
+    #[tokio::test]
+    async fn test_reload_vault_entry_reads_from_disk() {
         let dir = tempfile::TempDir::new().unwrap();
         let note = dir.path().join("test.md");
         std::fs::write(&note, "---\ntitle: Test\nStatus: Active\n---\n# Test\n").unwrap();
 
-        let entry = reload_vault_entry(note.clone(), vault_path_arg(dir.path())).unwrap();
+        let entry = reload_vault_entry(note.clone(), vault_path_arg(dir.path()))
+            .await
+            .unwrap();
         assert_eq!(entry.title, "Test");
         assert_eq!(entry.status, Some("Active".to_string()));
 
         std::fs::write(&note, "---\ntitle: Test\nStatus: Done\n---\n# Test\n").unwrap();
-        let fresh = reload_vault_entry(note, vault_path_arg(dir.path())).unwrap();
+        let fresh = reload_vault_entry(note, vault_path_arg(dir.path()))
+            .await
+            .unwrap();
         assert_eq!(fresh.status, Some("Done".to_string()));
     }
 
-    #[test]
-    fn test_reload_vault_entry_nonexistent() {
-        let result = reload_vault_entry("/nonexistent/path.md".into(), None);
+    #[tokio::test]
+    async fn test_reload_vault_entry_nonexistent() {
+        let result = reload_vault_entry("/nonexistent/path.md".into(), None).await;
         assert!(result.is_err());
     }
 
-    #[test]
-    fn test_get_note_content_rejects_path_outside_active_vault() {
+    #[tokio::test]
+    async fn test_get_note_content_rejects_path_outside_active_vault() {
         let dir = tempfile::TempDir::new().unwrap();
         let vault_path = dir.path();
         let inside = vault_path.join("inside.md");
@@ -177,6 +191,7 @@ mod tests {
         std::fs::write(&outside, "# Outside\n").unwrap();
 
         let err = get_note_content(outside, vault_path_arg(vault_path))
+            .await
             .expect_err("expected out-of-vault read to be rejected");
 
         assert_eq!(err, ACTIVE_VAULT_PATH_ERROR);
@@ -201,7 +216,7 @@ mod tests {
 
     #[test]
     fn test_create_note_content_rejects_traversal_outside_active_vault() {
-        assert_note_write_rejects_escape(create_note_content);
+        assert_note_write_rejects_escape(create_note_content_blocking);
     }
 
     #[test]

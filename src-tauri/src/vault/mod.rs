@@ -1,5 +1,15 @@
 mod attachment_rename;
+mod base_expression;
+mod base_expression_lowering;
+mod base_expression_tokens;
+mod base_filters;
+#[cfg(test)]
+mod base_view_scan_tests;
+#[cfg(test)]
+mod base_view_tests;
+mod base_views;
 mod cache;
+mod collection_layouts;
 mod config_seed;
 mod entry;
 mod file;
@@ -29,7 +39,13 @@ mod view_value_conversions;
 mod views;
 
 pub use attachment_rename::{rename_attachment, AttachmentRenameRequest, AttachmentRenameResult};
+pub use base_filters::{BaseViewWarning, BaseViewWarningKind};
+pub use base_views::{parse_base_view, scan_base_views, BaseViewFile};
 pub use cache::{invalidate_cache, read_vault_snapshot, refresh_vault_cache, scan_vault_cached};
+pub use collection_layouts::{
+    delete_collection_layout, is_layout_settings_file, save_collection_layout,
+    scan_collection_layouts,
+};
 pub use config_seed::{
     get_ai_guidance_status, migrate_agents_md, repair_config_files, restore_ai_guidance_files,
     seed_config_files, AiGuidanceFileState, VaultAiGuidanceStatus,
@@ -50,6 +66,7 @@ pub use rename::{
 };
 pub use title_sync::{sync_title_on_open, SyncAction};
 pub use trash::{batch_delete_notes, delete_note};
+pub use view_migration::is_view_settings_file;
 pub use views::{
     delete_view, evaluate_view, save_view, scan_views, FilterCondition, FilterGroup, FilterNode,
     FilterOp, ViewDefinition, ViewFile,
@@ -522,6 +539,9 @@ pub fn scan_vault_folders(vault_path: &Path) -> Result<Vec<FolderNode>, String> 
 #[cfg(test)]
 #[path = "frontmatter_regression_tests.rs"]
 mod frontmatter_regression_tests;
+#[cfg(test)]
+#[path = "golden_vault_fixtures.rs"]
+mod golden_vault_fixtures;
 #[cfg(test)]
 #[path = "modified_dates_tests.rs"]
 mod modified_dates_tests;

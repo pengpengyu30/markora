@@ -209,6 +209,7 @@ function expectApiModelStreamingRequest(runtime: RuntimeFixture['runtime']): voi
     vaultPath: '/vault',
     vaultPaths: ['/vault', '/team-vault'],
     callbacks: { stream: 'callbacks' },
+    signal: expect.any(AbortSignal),
   })
 }
 
@@ -330,7 +331,7 @@ describe('aiAgentSession', () => {
     })
 
     expectStreamingRuntimeState(session)
-    expect(hydrateNoteReferencesMock).toHaveBeenCalledWith([{ path: '/vault/ref.md', title: 'Ref' }])
+    expect(hydrateNoteReferencesMock).toHaveBeenCalledWith([{ path: '/vault/ref.md', title: 'Ref' }], '/vault')
     expectFormattedHistoryUsed()
     expect(buildAgentSystemPromptMock).toHaveBeenCalledWith({
       agent: 'codex',

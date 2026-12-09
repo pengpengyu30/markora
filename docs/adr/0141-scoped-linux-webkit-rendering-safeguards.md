@@ -2,8 +2,9 @@
 type: ADR
 id: "0141"
 title: "Scoped Linux WebKit rendering safeguards"
-status: active
+status: superseded
 date: 2026-06-18
+superseded_by: "0328"
 ---
 
 ## Context

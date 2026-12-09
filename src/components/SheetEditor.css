@@ -51,7 +51,7 @@
   display: block;
 }
 
-.sheet-editor--single-sheet .sheet-container [style*="cursor: crosshair"][style*="rgb(242, 153, 74)"] {
+.sheet-editor--single-sheet .sheet-container [style*="cursor: crosshair"][style*="(242, 153, 74)"] {
   visibility: hidden !important;
   pointer-events: none !important;
 }
@@ -80,10 +80,10 @@
   max-width: 420px;
   max-height: 260px;
   overflow: auto;
-  border: 1px solid var(--border, #d8d8d8);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--popover, #ffffff);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+  background: var(--popover);
+  box-shadow: 0 10px 30px var(--shadow-soft);
   color: var(--popover-foreground, var(--text-primary));
   font-size: 12px;
 }
@@ -104,7 +104,7 @@
 }
 
 .sheet-formula-autocomplete__item[aria-selected="true"] {
-  background: var(--accent, #f1f5f9);
+  background: var(--accent);
 }
 
 .sheet-formula-autocomplete__name {
@@ -136,38 +136,4 @@
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sheet-context-menu {
-  position: absolute;
-  z-index: 40;
-  width: 220px;
-  max-height: min(360px, calc(100% - 16px));
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border, #d8d8d8);
-  border-radius: 6px;
-  background: var(--popover, #ffffff);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
-  color: var(--popover-foreground, var(--text-primary));
-  padding: 4px;
-}
-
-.sheet-context-menu__group {
-  padding: 3px 0;
-}
-
-.sheet-context-menu__group + .sheet-context-menu__group {
-  border-top: 1px solid var(--border, #e5e5e5);
-}
-
-.sheet-context-menu__item {
-  width: 100%;
-  justify-content: flex-start;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 400;
 }

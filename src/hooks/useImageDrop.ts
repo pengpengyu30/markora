@@ -3,15 +3,15 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Event as TauriEvent, UnlistenFn } from '@tauri-apps/api/event'
 import type { DragDropEvent as TauriDragDropPayload } from '@tauri-apps/api/webview'
 import { isTauri } from '../mock-tauri'
+import { hasRemoteVault } from '../lib/vaultBackend'
 import { cleanupTauriEventListeners } from '../utils/tauriEventCleanup'
 import { attachmentAssetUrlFromPath } from '../utils/vaultAttachments'
+import { createImageDropClaim } from '../utils/imageDropClaim'
 
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif']
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff']
 const UNSUPPORTED_HEIC_EXTENSIONS = ['heic', 'heif']
 const UNSUPPORTED_HEIC_MIME_TYPES = ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']
-const TAURI_DRAG_DROP_EVENT = 'tauri://drag-drop'
-const TAURI_DRAG_LEAVE_EVENT = 'tauri://drag-leave'
 
 type ImageUrlHandler = (url: string) => void
 type UnsupportedImageImportError = {
@@ -44,6 +44,7 @@ type HtmlDroppedImagesRequest = {
   vaultPath: string | undefined
 }
 type NativeDropEventRequest = {
+  dropClaim: ReturnType<typeof createImageDropClaim>
   event: TauriDropEvent
   onImageImportError: ImageImportErrorHandler | undefined
   onImageUrl: ImageUrlHandler | undefined
@@ -183,25 +184,38 @@ function readBrowserImageFile(file: File): Promise<string> {
   })
 }
 
-/** Upload an image file — saves to vault/attachments in Tauri, returns data URL in browser */
+/** On a Tolaria remote the image becomes a file on the server; the note links its path (TOL-204). */
+async function uploadRemoteImageFile(file: File): Promise<string> {
+  const { uploadRemoteImage } = await import('../lib/remoteAttachments')
+  return uploadRemoteImage(file)
+}
+
+async function saveImageWithTauri(file: File, vaultPath: string): Promise<UploadImageFileResult> {
+  const buf = await file.arrayBuffer()
+  const bytes = new Uint8Array(buf)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes.at(i) ?? 0)
+  const base64 = btoa(binary)
+  const savedPath = await invoke<string>('save_image', {
+    vaultPath,
+    filename: file.name,
+    data: base64,
+  })
+  return uploadedImageAssetUrl(file, savedPath)
+}
+
+function storeImageFile(file: File, vaultPath?: string): Promise<UploadImageFileResult> {
+  if (hasRemoteVault()) return uploadRemoteImageFile(file)
+  if (isTauri() && vaultPath) return saveImageWithTauri(file, vaultPath)
+  return readBrowserImageFile(file)
+}
+
+/** Upload an image file — saves to vault/attachments in Tauri or on the remote, returns data URL in the mock browser */
 export async function uploadImageFile(file: File, vaultPath?: string): Promise<UploadImageFileResult> {
   if (isUnsupportedHeicFile(file)) throw new UnsupportedImageFormatError(file.name)
 
   try {
-    if (isTauri() && vaultPath) {
-      const buf = await file.arrayBuffer()
-      const bytes = new Uint8Array(buf)
-      let binary = ''
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes.at(i) ?? 0)
-      const base64 = btoa(binary)
-      const savedPath = await invoke<string>('save_image', {
-        vaultPath,
-        filename: file.name,
-        data: base64,
-      })
-      return uploadedImageAssetUrl(file, savedPath)
-    }
-    return await readBrowserImageFile(file)
+    return await storeImageFile(file, vaultPath)
   } catch (error) {
     return handleUploadFailure(file, error)
   }
@@ -268,6 +282,7 @@ function insertDroppedImages({
 }
 
 function handleNativeDropEvent({
+  dropClaim,
   event,
   onImageImportError,
   onImageUrl,
@@ -281,14 +296,17 @@ function handleNativeDropEvent({
   const { payload } = event
   if (payload.type === 'drop') {
     setIsDragOver(false)
+    const imagePaths = payload.paths.filter(path => isImagePath(path) || isUnsupportedHeicPath(path))
+    if (!dropClaim.claim({ channel: 'native', filenames: imagePaths.map(filenameFromPath) })) return
     insertDroppedImages({
-      imagePaths: payload.paths,
+      imagePaths,
       onImageImportError,
       vaultPath,
       onImageUrl,
     })
     return
   }
+  if (payload.type === 'enter') dropClaim.reset()
   setIsDragOver(false)
 }
 
@@ -296,17 +314,7 @@ async function registerNativeDropListeners(
   handler: (event: TauriDropEvent) => void,
 ): Promise<UnlistenFn[]> {
   const { getCurrentWebview } = await import('@tauri-apps/api/webview')
-  const webview = getCurrentWebview()
-  const unlisteners: UnlistenFn[] = []
-
-  try {
-    unlisteners.push(await webview.listen<TauriDragDropPayload>(TAURI_DRAG_DROP_EVENT, handler))
-    unlisteners.push(await webview.listen<TauriDragDropPayload>(TAURI_DRAG_LEAVE_EVENT, handler))
-    return unlisteners
-  } catch (error) {
-    cleanupTauriEventListeners(unlisteners)
-    throw error
-  }
+  return [await getCurrentWebview().onDragDropEvent(handler)]
 }
 
 interface UseImageDropOptions {
@@ -319,6 +327,7 @@ interface UseImageDropOptions {
 }
 
 export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vaultPath }: UseImageDropOptions) {
+  const dropClaimRef = useRef(createImageDropClaim())
   const [isDragOver, setIsDragOver] = useState(false)
   const onImageImportErrorRef = useRef(onImageImportError)
   useEffect(() => { onImageImportErrorRef.current = onImageImportError }, [onImageImportError])
@@ -331,6 +340,10 @@ export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vau
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+
+    const handleDragEnter = (event: DragEvent) => {
+      if (!container.contains(event.relatedTarget as Node)) dropClaimRef.current.reset()
+    }
 
     const handleDragOver = (e: DragEvent) => {
       if (!e.dataTransfer || !hasImageFiles(e.dataTransfer)) return
@@ -354,6 +367,7 @@ export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vau
 
       event.preventDefault()
       event.stopImmediatePropagation()
+      if (!dropClaimRef.current.claim({ channel: 'dom', filenames: files.map(file => file.name) })) return
       insertHtmlDroppedImages({
         files,
         onImageImportError: onImageImportErrorRef.current,
@@ -362,11 +376,13 @@ export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vau
       })
     }
 
+    container.addEventListener('dragenter', handleDragEnter)
     container.addEventListener('dragover', handleDragOver)
     container.addEventListener('dragleave', handleDragLeave)
     container.addEventListener('drop', handleDrop, true)
 
     return () => {
+      container.removeEventListener('dragenter', handleDragEnter)
       container.removeEventListener('dragover', handleDragOver)
       container.removeEventListener('dragleave', handleDragLeave)
       container.removeEventListener('drop', handleDrop, true)
@@ -383,7 +399,9 @@ export function useImageDrop({ containerRef, onImageImportError, onImageUrl, vau
     void (async () => {
       try {
         const nextUnlisteners = await registerNativeDropListeners((event) => {
+          if (!mounted) return
           handleNativeDropEvent({
+            dropClaim: dropClaimRef.current,
             event,
             onImageImportError: onImageImportErrorRef.current,
             onImageUrl: onImageUrlRef.current,

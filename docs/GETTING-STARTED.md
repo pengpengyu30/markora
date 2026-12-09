@@ -47,13 +47,16 @@ If your distribution stores the 64-bit library elsewhere, use that path instead,
 
 ### Linux AppImage packaging checks
 
-Linux release CI currently uses Tauri's stock linuxdeploy AppImage output plugin:
+Linux release CI uses Tauri CLI 2.12.1 or newer with its updated stock linuxdeploy and GTK plugins. Before packaging, the job exports Tolaria's host-library exclusion policy; after packaging, it extracts every sealed AppImage and verifies that those libraries are absent:
 
 ```bash
+export LINUXDEPLOY_EXCLUDED_LIBRARIES="$(node scripts/appimage-launcher-tools.mjs print-linuxdeploy-exclusions)"
 pnpm tauri build --target x86_64-unknown-linux-gnu --bundles deb,rpm,appimage
+node scripts/appimage-launcher-tools.mjs validate-appimage-libraries \
+  src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
 ```
 
-Release validation verifies that the Linux job produced an AppImage, at least one installer bundle, and updater signature artifacts. Windows release jobs always require Tauri updater signatures; when Authenticode certificate secrets are configured, they also import the CI code-signing certificate, build NSIS with a generated Tauri Authenticode signing config, and verify the app executable plus installer signatures before upload. The experimental AppImage output-plugin shim in `scripts/appimage-launcher-tools.mjs` is retained for local investigation, but it is not wired into release packaging because linuxdeploy currently exits before sealing the AppImage when the shim is pre-seeded in Tauri's tools cache.
+The exclusion boundary keeps systemd/udev, D-Bus, Wayland, epoxy, and nghttp2 on the host while retaining the coherent bundled GTK/GLib stack needed by older distributions. Release validation also verifies that the Linux job produced an AppImage, at least one installer bundle, and updater signature artifacts. Windows release jobs always require Tauri updater signatures; when Authenticode certificate secrets are configured, they also import the CI code-signing certificate, build NSIS with a generated Tauri Authenticode signing config, and verify the app executable plus installer signatures before upload. The experimental AppImage output-plugin shim in `scripts/appimage-launcher-tools.mjs` remains available for local investigation but is not pre-seeded in release packaging; its stricter `validate-appimages` check (symlink-safe AppRun plus fcitx payload) only passes for shim-built AppImages. Without the exclusion export, linuxdeploy still bundles these libraries on Tauri CLI 2.12.1, so keep both steps together.
 
 ## Quick Start
 
@@ -80,6 +83,64 @@ pnpm playwright:smoke       # Curated Playwright core smoke lane (~5 min)
 pnpm playwright:regression  # Full Playwright regression suite
 ```
 
+## React Native Mobile Development
+
+The tablet/phone app lives in `apps/mobile`, separate from the Tauri desktop app.
+Track work and acceptance evidence in the
+[Tolaria Mobile Linear project](https://linear.app/refactoringhq/project/tolaria-mobile-e4f418a855d6),
+not repository readiness reports. Durable decisions use the shared `docs/adr`
+numbering and a `Platform: mobile` header. Reference the TOL issue in commits.
+
+```bash
+pnpm install
+pnpm mobile:ios        # Build/install the native development app and start Metro
+pnpm mobile:start     # Start Metro for an already installed development app
+pnpm mobile:lint
+pnpm mobile:typecheck
+pnpm mobile:test
+```
+
+Mobile Kanban acceptance uses a disposable fixture vault with a canonical
+`layouts/<base64url-collection-key>.yml` record or saved-view YAML
+`presentation: { type: kanban, ... }`. The mobile board reads these files only;
+opening a board must not create or rewrite layout configuration.
+
+Expo Go and browser previews do not include all native modules. Validate folder
+access, Git, keyboard handling, editor focus and gestures in a current-source
+standalone native build. An embedded Release bundle runs without Metro; record
+the source SHA and build configuration with its native results. The
+[native interaction test guide](../apps/mobile/native-ui-tests/README.md) explains
+the XCUITest runner, disposable fixtures and per-surface checks. Use both iPhone
+and iPad for shared mobile changes; simulator results do not certify physical
+devices, Android, offline operation or large-vault performance.
+
+Use `pnpm mobile:qa:screenshots` for browser parity checks, not native acceptance.
+The read-only host-vault harness accepts `MOBILE_QA_VAULT_PATH` and otherwise uses
+`$HOME/Laputa` when available. Never use a user's vault for destructive tests.
+Use isolated native fixtures and remove only test-owned additions after checking
+their contents; do not uninstall the user's app to reset a test.
+
+The executable surface map is
+`apps/mobile/src/ui/mobileParityInventory.ts`; its tests guard desktop references
+and behavioral/layout proof coverage. Measure actual native frames and tokens
+alongside screenshots. Screens compose Tolaria wrappers over local RNR primitives;
+explicit React Native typography must not be overridden by primitive text defaults.
+Each editing change should identify its desktop source, mobile owner, behavioral
+proof and, when it writes data, native persistence proof. Rebuild the generated
+TenTap editor after changing its WebView extensions:
+
+```bash
+node apps/mobile/scripts/build-wysiwyg-editor-html.mjs
+```
+
+Routine `mobile-ui-foundation` hooks run the scoped mobile checks. Promotion and
+release-readiness work requires `TOLARIA_MOBILE_FULL_GATE=1` and the release gates;
+a successful local build is not permission to distribute it. CircleCI owns
+release orchestration. Follow [ADR 0227](adr/0227-mobile-ios-distribution-identity.md)
+for the explicit TestFlight identity and build-number configuration. Development
+and distribution apps have separate sandboxes; preserve existing installations.
+Keep signing/upload secrets out of `EXPO_PUBLIC_*`, the manifest and Git.
+
 ## Chunk Sidecar Validation
 
 The experimental `.chunk/config.json` mirrors the portable parts of the local git hook gate as named validations. Use it for inner-loop checks before running the full pre-push hook:
@@ -100,6 +161,8 @@ chunk validate --remote lint
 ```
 
 For Playwright smoke, prefer the shared-server shard runner after setup:
+
+The smoke server scans `index.html` for desktop dependencies. Keep the separate web collaboration prototype out of this dependency scan: its workspace dependencies can abort prebundling and trigger page reloads during smoke interactions. Command-palette tests wait for mounted command routing and focus sidebar navigation before sending a single shortcut; editor tests wait for visible, enabled controls.
 
 ```bash
 chunk sidecar ssh --sidecar-id <playwright-sidecar-id> -- 'cd /home/user/tolaria && PLAYWRIGHT_CONCURRENCY=4 bash .chunk/run-playwright-shards.sh 8'
@@ -185,6 +248,7 @@ tolaria/
 │   │   ├── StatusBar.tsx         # Bottom bar: vault picker + sync
 │   │   ├── CommandPalette.tsx    # Cmd+K command launcher
 │   │   ├── BreadcrumbBar.tsx     # Breadcrumb + word count + actions
+│   │   ├── breadcrumb-bar/       # BreadcrumbBar parts: toolbar actions, overflow menu, filename crumb, overflow measurement
 │   │   ├── WelcomeScreen.tsx     # Onboarding screen
 │   │   ├── LinuxTitlebar.tsx     # Linux/Windows custom window chrome + controls
 │   │   ├── LinuxMenuButton.tsx   # Linux titlebar menu mirroring app commands
@@ -474,7 +538,7 @@ That browser harness is a deterministic desktop command bridge, not real native 
 # Unit tests (fast, no browser)
 pnpm test
 
-# Unit tests with coverage (must pass ≥70%)
+# Unit tests with coverage (must pass ≥71%)
 pnpm test:coverage
 
 # Rust tests

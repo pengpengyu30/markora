@@ -1,9 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { useCommandRegistry, buildTypeCommands, extractVaultTypes, pluralizeType, groupSortKey } from './useCommandRegistry'
-import type { CommandAction } from './useCommandRegistry'
+import { describe, expect, it, vi } from 'vitest'
 import { NEW_AI_CHAT_EVENT, OPEN_AI_CHAT_EVENT } from '../utils/aiPromptBridge'
 import { formatShortcutDisplay } from './appCommandCatalog'
+import type { CommandAction } from './useCommandRegistry'
+import { buildTypeCommands, extractVaultTypes, groupSortKey, pluralizeType, useCommandRegistry } from './useCommandRegistry'
 
 function makeConfig(overrides: Record<string, unknown> = {}) {
   return {
@@ -362,6 +362,18 @@ describe('useCommandRegistry', () => {
     const { result } = renderHook(() => useCommandRegistry(config))
     const cmd = findCommand(result.current, 'customize-note-list-columns')
     expect(cmd!.enabled).toBe(false)
+  })
+
+  it('provides a command-palette action to toggle the collection layout', () => {
+    const dispatch = vi.spyOn(window, 'dispatchEvent')
+    const { result } = renderHook(() => useCommandRegistry(makeConfig()))
+    const command = findCommand(result.current, 'toggle-collection-layout')
+
+    expect(command?.enabled).toBe(true)
+    expect(command?.label).toBe('Toggle Note List Layout')
+    command?.execute()
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'laputa:toggle-collection-layout' }))
+    dispatch.mockRestore()
   })
 
   it('shows Cmd+E on toggle organized and removes it from archive note', () => {
@@ -877,6 +889,19 @@ describe('pluralizeType', () => {
 
   it('handles sibilant endings', () => {
     expect(pluralizeType('Address')).toBe('Addresses')
+  })
+
+  it('leaves names without a Latin letter at the end unchanged', () => {
+    expect(pluralizeType('项目')).toBe('项目')
+    expect(pluralizeType('プロジェクト')).toBe('プロジェクト')
+    expect(pluralizeType('프로젝트')).toBe('프로젝트')
+  })
+
+  it('pluralizes Latin names, including accented and mixed-script names', () => {
+    expect(pluralizeType('Project')).toBe('Projects')
+    expect(pluralizeType('Événement')).toBe('Événements')
+    expect(pluralizeType('项目Project')).toBe('项目Projects')
+    expect(pluralizeType('Project项目')).toBe('Project项目')
   })
 })
 

@@ -39,6 +39,10 @@ fn test_settings_json_roundtrip() {
         theme_mode: Some("dark".to_string()),
         ui_language: Some("zh-Hans".to_string()),
         date_display_format: Some("iso".to_string()),
+        always_show_scrollbars: Some(true),
+        editor_font_family: Some("Georgia".to_string()),
+        editor_font_size: Some(18),
+        editor_tab_indent_width: Some(2),
         note_width_mode: Some("wide".to_string()),
         sidebar_type_pluralization_enabled: Some(false),
         initial_h1_auto_rename_enabled: Some(false),
@@ -56,6 +60,72 @@ fn test_settings_json_roundtrip() {
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
     assert_eq!(parsed, settings);
+}
+
+#[test]
+fn test_editor_tab_indent_width_survives_restart_and_rejects_invalid_values() {
+    let loaded = save_and_reload(Settings {
+        editor_tab_indent_width: Some(8),
+        ..Default::default()
+    });
+    assert_eq!(loaded.editor_tab_indent_width, Some(8));
+
+    let invalid = save_and_reload(Settings {
+        editor_tab_indent_width: Some(0),
+        ..Default::default()
+    });
+    assert_eq!(invalid.editor_tab_indent_width, None);
+
+    let unsupported = save_and_reload(Settings {
+        editor_tab_indent_width: Some(3),
+        ..Default::default()
+    });
+    assert_eq!(unsupported.editor_tab_indent_width, None);
+}
+
+#[test]
+fn test_editor_font_and_size_survive_restart() {
+    let loaded = save_and_reload(Settings {
+        editor_font_family: Some("  Georgia  ".to_string()),
+        editor_font_size: Some(18),
+        ..Default::default()
+    });
+    assert_eq!(loaded.editor_font_family.as_deref(), Some("Georgia"));
+    assert_eq!(loaded.editor_font_size, Some(18));
+}
+
+#[test]
+fn test_editor_font_settings_drop_blank_long_and_out_of_range_values() {
+    let blank = save_and_reload(Settings {
+        editor_font_family: Some("   ".to_string()),
+        editor_font_size: Some(4),
+        ..Default::default()
+    });
+    assert_eq!(blank.editor_font_family, None);
+    assert_eq!(blank.editor_font_size, None);
+
+    let long = save_and_reload(Settings {
+        editor_font_family: Some("x".repeat(150)),
+        editor_font_size: Some(99),
+        ..Default::default()
+    });
+    assert_eq!(long.editor_font_family.map(|font| font.len()), Some(100));
+    assert_eq!(long.editor_font_size, None);
+}
+
+#[test]
+fn test_always_show_scrollbars_survives_restart() {
+    let loaded = save_and_reload(Settings {
+        always_show_scrollbars: Some(true),
+        ..Default::default()
+    });
+    assert_eq!(loaded.always_show_scrollbars, Some(true));
+
+    let turned_off = save_and_reload(Settings {
+        always_show_scrollbars: Some(false),
+        ..Default::default()
+    });
+    assert_eq!(turned_off.always_show_scrollbars, Some(false));
 }
 
 #[test]
@@ -275,6 +345,15 @@ fn test_system_theme_mode_is_preserved() {
         ..Default::default()
     });
     assert_eq!(loaded.theme_mode.as_deref(), Some("system"));
+}
+
+#[test]
+fn test_hybrid_theme_mode_is_preserved() {
+    let loaded = save_and_reload(Settings {
+        theme_mode: Some("hybrid".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(loaded.theme_mode.as_deref(), Some("hybrid"));
 }
 
 #[test]

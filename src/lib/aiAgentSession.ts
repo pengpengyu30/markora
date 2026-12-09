@@ -100,6 +100,7 @@ async function streamWithSelectedTarget({
       vaultPath: context.vaultPath,
       vaultPaths: context.vaultPaths,
       callbacks,
+      signal,
     })
     return
   }
@@ -123,57 +124,31 @@ function stoppedResponseText(response: string, locale: AgentExecutionContext['lo
   return partial ? `${partial}\n\n${stopped}` : stopped
 }
 
-export async function sendAgentMessage({
-  runtime,
-  context,
-  prompt,
-}: SendAgentMessageOptions): Promise<void> {
-  const currentStatus = runtime.statusRef.current
-  const normalizedPrompt = normalizePrompt(prompt)
-
-  if (shouldIgnorePrompt(currentStatus, normalizedPrompt)) return
-
+/** Why a prompt is not sent, answered in the chat; false when it can be sent. */
+function blockedPrompt(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, prompt: PendingUserPrompt): boolean {
+  if (shouldIgnorePrompt(runtime.statusRef.current, prompt)) return true
   if (!context.vaultPath) {
-    blockMissingVault(runtime, context, normalizedPrompt)
-    return
+    blockMissingVault(runtime, context, prompt)
+    return true
   }
-
   if (!context.ready) {
-    blockUnavailableAgent(runtime, context, normalizedPrompt)
-    return
+    blockUnavailableAgent(runtime, context, prompt)
+    return true
   }
+  return false
+}
 
-  trackAiAgentMessageSent({
-    agent: context.agent,
-    permissionMode: context.permissionMode,
-    hasContext: !!context.systemPromptOverride,
-    referenceCount: normalizedPrompt.references?.length ?? 0,
-    historyMessageCount: completedMessageCount(runtime.messagesRef.current),
-  })
-
-  const controller = new AbortController()
-  const abortState: AiAgentAbortState = {
-    aborted: false,
-    controller,
-  }
+/** A fresh abort state and stream buffers for the turn about to start. */
+function startTurn(runtime: AiAgentSessionRuntime): AiAgentAbortState {
+  const abortState: AiAgentAbortState = { aborted: false, controller: new AbortController() }
   runtime.abortRef.current = abortState
   runtime.responseAccRef.current = ''
   runtime.toolInputMapRef.current = new Map()
+  return abortState
+}
 
-  const messageId = appendStreamingMessage(runtime.setMessages, normalizedPrompt)
-  runtime.setStatus('thinking')
-  const promptForAgent = {
-    ...normalizedPrompt,
-    references: await hydrateNoteReferences(normalizedPrompt.references),
-  }
-
-  const { formattedMessage, systemPrompt } = buildFormattedMessage(
-    context,
-    runtime.messagesRef.current,
-    promptForAgent,
-  )
-
-  const callbacks = createStreamCallbacks({
+function turnCallbacks(runtime: AiAgentSessionRuntime, context: AgentExecutionContext, messageId: string, abortState: AiAgentAbortState) {
+  return createStreamCallbacks({
     agent: context.agent,
     locale: context.locale,
     messageId,
@@ -185,13 +160,44 @@ export async function sendAgentMessage({
     toolInputMapRef: runtime.toolInputMapRef,
     fileCallbacksRef: runtime.fileCallbacksRef,
   })
+}
+
+export async function sendAgentMessage({
+  runtime,
+  context,
+  prompt,
+}: SendAgentMessageOptions): Promise<void> {
+  const normalizedPrompt = normalizePrompt(prompt)
+  if (blockedPrompt(runtime, context, normalizedPrompt)) return
+
+  trackAiAgentMessageSent({
+    agent: context.agent,
+    permissionMode: context.permissionMode,
+    hasContext: !!context.systemPromptOverride,
+    referenceCount: normalizedPrompt.references?.length ?? 0,
+    historyMessageCount: completedMessageCount(runtime.messagesRef.current),
+  })
+
+  const abortState = startTurn(runtime)
+  const messageId = appendStreamingMessage(runtime.setMessages, normalizedPrompt)
+  runtime.setStatus('thinking')
+  const promptForAgent = {
+    ...normalizedPrompt,
+    references: await hydrateNoteReferences(normalizedPrompt.references, context.vaultPath),
+  }
+
+  const { formattedMessage, systemPrompt } = buildFormattedMessage(
+    context,
+    runtime.messagesRef.current,
+    promptForAgent,
+  )
 
   await streamWithSelectedTarget({
     context,
     formattedMessage,
     systemPrompt,
-    callbacks,
-    signal: controller.signal,
+    callbacks: turnCallbacks(runtime, context, messageId, abortState),
+    signal: abortState.controller?.signal,
   })
 }
 

@@ -14,6 +14,9 @@ vi.mock('../mock-tauri', () => ({
   isTauri: () => tauriMode,
 }))
 
+const uploadRemoteImage = vi.hoisted(() => vi.fn())
+vi.mock('../lib/remoteAttachments', () => ({ uploadRemoteImage }))
+
 type NativeDropPayload = { type: string; paths: string[]; position: { x: number; y: number } }
 type DragDropEvent = { payload: unknown }
 type DragDropCallback = (event: DragDropEvent) => void
@@ -22,12 +25,14 @@ let nativeDropUnlisten = () => {
   capturedDragDropHandler = undefined
 }
 
+const nativeSubscription = vi.fn((cb: DragDropCallback) => {
+  capturedDragDropHandler = cb
+  return Promise.resolve(nativeDropUnlisten)
+})
+
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({
-    listen: vi.fn((_eventName: string, cb: DragDropCallback) => {
-      capturedDragDropHandler = cb
-      return Promise.resolve(nativeDropUnlisten)
-    }),
+    onDragDropEvent: nativeSubscription,
   }),
 }))
 
@@ -77,6 +82,22 @@ function createDragEvent(type: string, files: File[], opts?: { relatedTarget?: E
 }
 
 describe('uploadImageFile', () => {
+  it('stores the image on the Tolaria remote and returns its attachment path (TOL-204)', async () => {
+    const target = window as { TOLARIA_REMOTE_URL?: string; TOLARIA_REMOTE_TOKEN?: string }
+    target.TOLARIA_REMOTE_URL = 'https://vault.example'
+    target.TOLARIA_REMOTE_TOKEN = 'token-for-tests'
+    uploadRemoteImage.mockResolvedValue('attachments/123-test.png')
+    const file = new File([new Uint8Array([0x89])], 'test.png', { type: 'image/png' })
+
+    try {
+      await expect(uploadImageFile(file, '')).resolves.toBe('attachments/123-test.png')
+    } finally {
+      delete target.TOLARIA_REMOTE_URL
+      delete target.TOLARIA_REMOTE_TOKEN
+    }
+    expect(uploadRemoteImage).toHaveBeenCalledWith(file)
+  })
+
   it('returns a data URL in browser mode', async () => {
     const blob = new Blob(['fake-image-data'], { type: 'image/png' })
     const file = new File([blob], 'test.png', { type: 'image/png' })
@@ -313,10 +334,12 @@ describe('useImageDrop — Tauri native drag-drop', () => {
   }
 
   it('registers the native window drag/drop listener', async () => {
+    nativeSubscription.mockClear()
     const { result } = renderImageDropTauri()
 
     await waitForNativeDropListeners()
 
+    expect(nativeSubscription).toHaveBeenCalledOnce()
     expect(result.current.isDragOver).toBe(false)
   })
 
@@ -413,6 +436,32 @@ describe('useImageDrop — Tauri native drag-drop', () => {
       data: expect.any(String),
     })
     expect(invoke).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['native-first', 1], ['dom-first', 1], ['native-first', 2], ['dom-first', 2],
+  ] as const)('imports each image once when both drop channels fire (%s, %i images)', async (order, count) => {
+    const onImageUrl = vi.fn()
+    const { invoke } = await import('@tauri-apps/api/core')
+    vi.mocked(invoke).mockClear()
+    vi.mocked(invoke).mockResolvedValue('/vault/attachments/photo.png')
+    renderImageDropTauri({ onImageUrl, vaultPath: '/vault' })
+    await waitForNativeDropListeners()
+
+    const files = ['photo.png', 'other.png'].slice(0, count).map(name => new File(['png'], name, { type: 'image/png' }))
+    const nativeDrop = () => emitNativeDropEvent({ type: 'drop', paths: [...files.map(file => `/tmp/${file.name}`), '/tmp/readme.txt'], position: { x: 100, y: 100 } })
+    const domDrop = () => container.dispatchEvent(createDragEvent('drop', files))
+    act(() => {
+      if (order === 'native-first') { nativeDrop(); domDrop() }
+      else { domDrop(); nativeDrop() }
+    })
+    await waitFor(() => { expect(onImageUrl).toHaveBeenCalledTimes(count) })
+    expect(invoke).toHaveBeenCalledTimes(count)
+    expect(onImageUrl).toHaveBeenCalledTimes(count)
+
+    // Clipboard uploads use the same uploader but are independent of drop claims.
+    await uploadImageFile(files[0], '/vault')
+    expect(invoke).toHaveBeenCalledTimes(count + 1)
   })
 
   it('reports unsupported HEIC native drops without copying them into the vault', async () => {

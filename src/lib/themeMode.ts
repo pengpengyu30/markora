@@ -17,6 +17,7 @@ type ThemeDocument = Pick<Document, 'documentElement'>
 type ThemeMatchMedia = Window['matchMedia']
 
 export function normalizeThemeMode(value: unknown): ThemeMode | null {
+  if (value === 'hybrid') return 'light'
   return typeof value === 'string' && THEME_MODES.has(value) ? value as ThemeMode : null
 }
 
@@ -50,7 +51,10 @@ export function resolveThemeMode(value: unknown, matchMedia?: ThemeMatchMedia): 
 
 function safeGetThemeMode(storage: ThemeStorage, key: string): ThemeMode | null {
   try {
-    return normalizeThemeMode(storage.getItem(key))
+    const value = storage.getItem(key)
+    const mode = normalizeThemeMode(value)
+    if (value === 'hybrid') safeSetThemeMode(storage, key, 'light')
+    return mode
   } catch {
     return null
   }
@@ -92,6 +96,7 @@ export function applyThemeSelectionToDocument(
 ): ResolvedThemeMode {
   const resolvedMode = resolveThemeMode(mode, matchMedia)
   applyThemeModeToDocument(documentObject, resolvedMode)
+  documentObject.documentElement.setAttribute('data-theme-mode', mode)
   return resolvedMode
 }
 

@@ -1,12 +1,20 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import type { ComponentProps } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ComponentProps, ComponentType } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Editor } from 'tldraw'
+import type { Editor, TLUiOverrides } from 'tldraw'
 import { TldrawWhiteboard } from './TldrawWhiteboard'
 import { TooltipProvider } from './ui/tooltip'
 
 interface MockTldrawProps {
   assetUrls: MockAssetUrls
+  components?: {
+    Canvas?: ComponentType
+    DebugMenu?: ComponentType | null
+    DebugPanel?: ComponentType | null
+    ErrorFallback?: ComponentType
+  }
+  overrides?: TLUiOverrides
+  store?: MockTldrawStore
   onMount: (editor: Editor) => () => void
   user?: MockTldrawUser
 }
@@ -25,7 +33,7 @@ interface MockAssetUrls {
 }
 
 interface MockCreateTLStoreOptions {
-  onMount?: (editor: Editor) => void | (() => void)
+  onMount?: (editor: Editor) => undefined | (() => void)
 }
 
 interface MockTldrawStore {
@@ -35,8 +43,10 @@ interface MockTldrawStore {
 }
 
 const tldrawMock = vi.hoisted(() => ({
+  DefaultCanvas: vi.fn(),
   Tldraw: vi.fn(),
   defaultHandleExternalTldrawContent: vi.fn(),
+  useEditor: vi.fn(),
 }))
 
 const tldrawStoreMock = vi.hoisted(() => ({
@@ -95,6 +105,7 @@ vi.mock('tldraw', async () => {
         this.h = h
       }
     },
+    DefaultCanvas: tldrawMock.DefaultCanvas,
     Tldraw: tldrawMock.Tldraw,
     createTLStore: tldrawStoreMock.createTLStore,
     defaultUserPreferences: {
@@ -110,6 +121,7 @@ vi.mock('tldraw', async () => {
         get: () => userPreferences,
       },
     })),
+    useEditor: tldrawMock.useEditor,
   }
 })
 
@@ -304,6 +316,26 @@ describe('TldrawWhiteboard', () => {
     expect(() => editor.textMeasure.measureElementTextNodeSpans(measuredTextElement())).toThrow('top')
   })
 
+  it('installs the text measurement guard before the default canvas renders', () => {
+    renderWhiteboard()
+
+    const editor = mockEditor()
+    tldrawMock.useEditor.mockReturnValue(editor)
+    const Canvas = renderedTldrawProps().components?.Canvas
+    expect(Canvas).toEqual(expect.any(Function))
+
+    render(<Canvas />)
+
+    expect(tldrawMock.DefaultCanvas).toHaveBeenCalled()
+    expect(editor.textMeasure.measureElementTextNodeSpans(measuredTextElement())).toEqual({
+      didTruncate: false,
+      spans: [{
+        box: { h: 24, w: 88, x: 0, y: 0 },
+        text: 'Label',
+      }],
+    })
+  })
+
   it('mirrors tldraw icon masks to WebKit masks while mounted', async () => {
     const styleWrites = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty')
     renderWhiteboard()
@@ -476,4 +508,40 @@ describe('TldrawWhiteboard', () => {
     expect(tldrawStoreMock.getSnapshot).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
+  it('removes debug tools without removing ordinary menu actions', () => {
+    renderWhiteboard()
+    const props = renderedTldrawProps()
+    expect(props.components?.DebugMenu).toBeNull()
+    expect(props.components?.DebugPanel).toBeNull()
+    const actions = {
+      'toggle-debug-mode': { id: 'toggle-debug-mode' },
+      'export-all-as-svg': { id: 'export-all-as-svg' },
+      'toggle-snap-mode': { id: 'toggle-snap-mode' },
+      'color-scheme': { id: 'color-scheme' },
+    } as Parameters<NonNullable<TLUiOverrides['actions']>>[1]
+    const filtered = props.overrides?.actions?.(mockEditor(), actions, {} as Parameters<NonNullable<TLUiOverrides['actions']>>[2])
+    expect(filtered).not.toHaveProperty('toggle-debug-mode')
+    expect(filtered).toMatchObject({
+      'export-all-as-svg': actions['export-all-as-svg'],
+      'toggle-snap-mode': actions['toggle-snap-mode'],
+      'color-scheme': actions['color-scheme'],
+    })
+    expect(actions).toHaveProperty('toggle-debug-mode')
+  })
+
+  it('offers a board-only recovery that preserves the document store', () => {
+    renderWhiteboard()
+    const before = renderedTldrawProps()
+    const canvas = screen.getByTestId('mock-tldraw')
+    const Fallback = before.components?.ErrorFallback
+    expect(Fallback).toEqual(expect.any(Function))
+    if (!Fallback) throw new Error('Missing whiteboard fallback')
+    render(<Fallback />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Whiteboard could not be displayed')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry whiteboard' }))
+    expect(renderedTldrawProps().store).toBe(before.store)
+    expect(screen.getByTestId('mock-tldraw')).not.toBe(canvas)
+  })
+
+
 })

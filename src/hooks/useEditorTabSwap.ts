@@ -124,6 +124,7 @@ function now(): number {
 }
 
 function signalEditorTabSwapped(path: string): void {
+  if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', {
     detail: { path },
   }))
@@ -678,17 +679,6 @@ function requestNextFrame(callback: FrameRequestCallback): void {
   setTimeout(() => callback(Date.now()), 0)
 }
 
-function schedulePostPaint(callback: () => void): void {
-  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
-    setTimeout(callback, 0)
-    return
-  }
-
-  window.requestAnimationFrame(() => {
-    window.setTimeout(callback, 0)
-  })
-}
-
 function clearStaleSwap(options: {
   targetPath: string
   prevActivePathRef: MutableRefObject<string | null>,
@@ -884,7 +874,7 @@ function scheduleTabSwap(options: {
   }
 
   if (editor.prosemirrorView) {
-    schedulePostPaint(doSwap)
+    doSwap()
     return
   }
   pendingSwapRef.current = doSwap
@@ -1084,15 +1074,18 @@ function useTabSwapEffect(options: UseTabSwapEffectOptions) {
   ])
 }
 
-function useForegroundWorkTracker(
-  activeTabPath: string | null,
-  handleEditorChange: () => void,
+function useInvalidateSwapsOnUnmount(
+  pendingSwapRef: MutableRefObject<(() => void) | null>,
+  swapSeqRef: MutableRefObject<number>,
 ) {
+  useEffect(() => () => {
+    // Deferred swaps (rAF/setTimeout) must not touch the DOM after unmount.
+    invalidatePendingSwap({ pendingSwapRef, swapSeqRef })
+  }, [pendingSwapRef, swapSeqRef])
+}
+
+function useForegroundWorkTracker(handleEditorChange: () => void) {
   const foregroundWorkAtRef = useRef(0)
-  useEffect(() => {
-    void activeTabPath
-    foregroundWorkAtRef.current = Date.now()
-  }, [activeTabPath])
   const handleForegroundEditorChange = useCallback(() => {
     foregroundWorkAtRef.current = Date.now()
     handleEditorChange()
@@ -1157,9 +1150,10 @@ export function useEditorTabSwap({ tabs, activeTabPath, editor, onContentChange,
     pendingLocalContentRef,
     vaultPathRef,
   })
-  const { foregroundWorkAtRef, handleForegroundEditorChange } = useForegroundWorkTracker(activeTabPath, handleEditorChange)
+  const { foregroundWorkAtRef, handleForegroundEditorChange } = useForegroundWorkTracker(handleEditorChange)
   const prepareParsedBlocks = usePrepareParsedBlocks({ editor, tabCacheRef, vaultPathRef })
   useEditorMountState(editor, editorMountedRef, pendingSwapRef)
+  useInvalidateSwapsOnUnmount(pendingSwapRef, swapSeqRef)
   useParsedBlockPreload({
     activeTabPathRef: activeTabPathLatestRef,
     editorMountedRef,

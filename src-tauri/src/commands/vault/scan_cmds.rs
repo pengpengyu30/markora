@@ -96,8 +96,7 @@ fn resolve_reload_vault_path(
     ))
 }
 
-#[tauri::command]
-pub fn reload_vault_entry(
+pub(crate) fn reload_vault_entry_blocking(
     path: PathBuf,
     vault_path: Option<PathBuf>,
 ) -> Result<VaultEntry, String> {
@@ -115,23 +114,30 @@ pub fn reload_vault_entry(
 }
 
 #[tauri::command]
+pub async fn reload_vault_entry(
+    path: PathBuf,
+    vault_path: Option<PathBuf>,
+) -> Result<VaultEntry, String> {
+    super::off_main_thread(move || reload_vault_entry_blocking(path, vault_path)).await
+}
+
+#[tauri::command]
 pub async fn reload_vault(
     app_handle: tauri::AppHandle,
     path: String,
 ) -> Result<Vec<crate::vault::VaultEntry>, String> {
     let path = expand_tilde(&path).into_owned();
     crate::sync_vault_asset_scope(&app_handle, Path::new(&path))?;
-    tokio::task::spawn_blocking(move || {
+    crate::commands::blocking::run_blocking(move || {
         let vault_path = Path::new(&path);
         let entries = vault::refresh_vault_cache(vault_path)?;
-        Ok(vault::filter_gitignored_entries(
+        Ok(super::file_cmds::filter_visible_vault_entries(
             vault_path,
             entries,
             crate::settings::hide_gitignored_files_enabled(),
         ))
     })
-    .await
-    .map_err(|e| format!("Task panicked: {e}"))?
+    .await?
 }
 
 #[tauri::command]
@@ -144,7 +150,7 @@ pub async fn search_vault(
     let vault_path = expand_tilde(&vault_path).into_owned();
     let limit = limit.unwrap_or(20);
     let exclude_frontmatter = exclude_frontmatter.unwrap_or(false);
-    tokio::task::spawn_blocking(move || {
+    crate::commands::blocking::run_blocking_labeled("Search task failed", move || {
         search::search_vault_with_options(search::SearchOptions {
             vault_path,
             query,
@@ -154,8 +160,7 @@ pub async fn search_vault(
             exclude_frontmatter,
         })
     })
-    .await
-    .map_err(|e| format!("Search task failed: {}", e))?
+    .await?
 }
 
 #[cfg(test)]
@@ -305,12 +310,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn reload_vault_entry_command_reads_note_inside_vault() {
+    #[tokio::test]
+    async fn reload_vault_entry_command_reads_note_inside_vault() {
         let dir = tempfile::TempDir::new().unwrap();
         let note_path = write_note(dir.path(), "note.md", "# Reloaded Title\n\nBody");
 
-        let entry = reload_vault_entry(note_path, Some(dir.path().to_path_buf())).unwrap();
+        let entry = reload_vault_entry(note_path, Some(dir.path().to_path_buf()))
+            .await
+            .unwrap();
 
         assert_eq!(entry.title, "Reloaded Title");
     }

@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import type { VaultEntry, SidebarSelection, ModifiedFile, NoteStatus, ViewDefinition, ViewFile } from '../../types'
-import type { ImmediateCreateOptions } from '../../hooks/useNoteCreation'
+import { createNoteForSelection, type CreateNoteForList, type InitialNoteProperties } from './noteListCreate'
 import {
   type SortOption,
   type SortDirection,
@@ -359,6 +359,7 @@ function includeConfiguredSortProperty(customProperties: string[], configOption:
 
 export interface UseNoteListSortParams {
   entries: VaultEntry[]
+  typeEntries?: VaultEntry[]
   selection: SidebarSelection
   modifiedPathSet: Set<string>
   modifiedSuffixes: string[]
@@ -371,9 +372,9 @@ export interface UseNoteListSortParams {
 }
 
 export function useNoteListSort(options: UseNoteListSortParams) {
-  const { entries, selection, modifiedPathSet, modifiedSuffixes, subFilter, inboxPeriod, views, onUpdateTypeSort, onUpdateViewDefinition, updateEntry } = options
+  const { entries, typeEntries = entries, selection, modifiedPathSet, modifiedSuffixes, subFilter, inboxPeriod, views, onUpdateTypeSort, onUpdateViewDefinition, updateEntry } = options
   const [sortPrefs, setSortPrefs] = useState<Record<string, SortConfig>>(loadSortPreferences)
-  const typeDocument = useMemo(() => findSelectedTypeDocument(entries, selection), [entries, selection])
+  const typeDocument = useMemo(() => findSelectedTypeDocument(typeEntries, selection), [typeEntries, selection])
   const selectedView = useMemo(() => findSelectedViewFile(selection, views), [selection, views])
 
   const listConfig = resolveListSortConfig(typeDocument, selectedView, sortPrefs)
@@ -430,67 +431,6 @@ export function useNoteListSort(options: UseNoteListSortParams) {
     sortPrefs,
     typeDocument,
   }
-}
-
-// --- useMultiSelectKeyboard ---
-
-function isInputHtmlElementFocused(): boolean {
-  const activeHTMLElement = document.activeElement
-  if (!(activeHTMLElement instanceof HTMLElement)) return false
-
-  return (
-    activeHTMLElement.tagName === 'INPUT' ||
-    activeHTMLElement.tagName === 'TEXTAREA' ||
-    activeHTMLElement.isContentEditable
-  )
-}
-
-function handleEscapeKey(e: KeyboardEvent, multiSelect: MultiSelectState) {
-  if (e.key !== 'Escape' || !multiSelect.isMultiSelecting) return
-  e.preventDefault()
-  multiSelect.clear()
-}
-
-function handleSelectAllKey(e: KeyboardEvent, multiSelect: MultiSelectState, isEntityView: boolean) {
-  if (e.key !== 'a' || !(e.metaKey || e.ctrlKey) || isEntityView || isInputHtmlElementFocused()) return
-  e.preventDefault()
-  multiSelect.selectAll()
-}
-
-function handleBulkActionKey(
-  e: KeyboardEvent,
-  multiSelect: MultiSelectState,
-  onArchive: () => void,
-  onDelete: () => void,
-) {
-  if (!multiSelect.isMultiSelecting || !(e.metaKey || e.ctrlKey)) return
-  if (e.key === 'e') {
-    e.preventDefault()
-    e.stopPropagation()
-    onArchive()
-  }
-  if (e.key === 'Backspace' || e.key === 'Delete') {
-    e.preventDefault()
-    e.stopPropagation()
-    onDelete()
-  }
-}
-
-export function useMultiSelectKeyboard(
-  multiSelect: MultiSelectState,
-  isEntityView: boolean,
-  onBulkArchive: () => void,
-  onBulkDelete: () => void,
-) {
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      handleEscapeKey(e, multiSelect)
-      handleSelectAllKey(e, multiSelect, isEntityView)
-      handleBulkActionKey(e, multiSelect, onBulkArchive, onBulkDelete)
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [multiSelect, isEntityView, onBulkArchive, onBulkDelete])
 }
 
 // --- useModifiedFilesState ---
@@ -570,13 +510,16 @@ export function useVisibleNotesSync({
   searched,
   searchedGroups,
 }: VisibleNotesSyncParams) {
+  const visibleEntries = useMemo(
+    () => isEntityView ? flattenNeighborhoodEntries(entityEntry, searchedGroups) : searched,
+    [entityEntry, isEntityView, searched, searchedGroups],
+  )
   useEffect(() => {
-    if (!visibleNotesRef) return
-
-    visibleNotesRef.current = isEntityView
-      ? flattenNeighborhoodEntries(entityEntry, searchedGroups).filter((entry) => !isDeletedNoteEntry(entry))
-      : searched.filter((entry) => !isDeletedNoteEntry(entry))
-  }, [visibleNotesRef, entityEntry, isEntityView, searched, searchedGroups])
+    if (visibleNotesRef) {
+      visibleNotesRef.current = visibleEntries.filter((entry) => !isDeletedNoteEntry(entry))
+    }
+  }, [visibleNotesRef, visibleEntries])
+  return visibleEntries
 }
 
 // --- useListPropertyPicker ---
@@ -585,13 +528,15 @@ function hasScalarListPropertyValue(value: string | null): boolean {
   return value !== null && value.trim() !== ''
 }
 
+function addEntryPropertyKeys(keys: Set<string>, entry: VaultEntry): void {
+  if (hasScalarListPropertyValue(entry.status)) keys.add('status')
+  for (const key of Object.keys(entry.properties ?? {})) keys.add(key)
+  for (const key of Object.keys(entry.relationships ?? {})) keys.add(key)
+}
+
 function collectAvailableProperties(entries: VaultEntry[]): string[] {
   const keys = new Set<string>()
-  for (const entry of entries) {
-    if (hasScalarListPropertyValue(entry.status)) keys.add('status')
-    for (const key of Object.keys(entry.properties ?? {})) keys.add(key)
-    for (const key of Object.keys(entry.relationships ?? {})) keys.add(key)
-  }
+  for (const entry of entries) addEntryPropertyKeys(keys, entry)
   return [...keys].sort((a, b) => a.localeCompare(b))
 }
 
@@ -600,18 +545,7 @@ function collectTypeAvailableProperties(entries: VaultEntry[], typeName: string)
 }
 
 function deriveDefaultDisplay(entries: VaultEntry[], typeEntryMap: Record<string, VaultEntry>): string[] {
-  const ordered: string[] = []
-  const seen = new Set<string>()
-
-  for (const entry of entries) {
-    for (const key of typeEntryMap[entry.isA ?? '']?.listPropertiesDisplay ?? []) {
-      if (seen.has(key)) continue
-      seen.add(key)
-      ordered.push(key)
-    }
-  }
-
-  return ordered
+  return [...new Set(entries.flatMap((entry) => typeEntryMap[entry.isA ?? '']?.listPropertiesDisplay ?? []))]
 }
 
 interface ScopedPropertyPickerState {
@@ -784,12 +718,12 @@ function resolveDisplayPropsOverride(options: {
   hasCustomViewProperties: boolean
 }) {
   const { isAllNotesView, hasCustomAllNotesProperties, allNotesNoteListProperties, isInboxView, hasCustomInboxProperties, inboxNoteListProperties, selectedView, hasCustomViewProperties } = options
-  if (selectedView && hasCustomViewProperties) {
-    return selectedView.definition.listPropertiesDisplay ?? null
-  }
-  if (isAllNotesView && hasCustomAllNotesProperties) return allNotesNoteListProperties ?? null
-  if (isInboxView && hasCustomInboxProperties) return inboxNoteListProperties ?? null
-  return null
+  const overrides: Array<[enabled: boolean, properties: string[] | null | undefined]> = [
+    [Boolean(selectedView) && hasCustomViewProperties, selectedView?.definition.listPropertiesDisplay],
+    [isAllNotesView && hasCustomAllNotesProperties, allNotesNoteListProperties],
+    [isInboxView && hasCustomInboxProperties, inboxNoteListProperties],
+  ]
+  return overrides.find(([enabled]) => enabled)?.[1] ?? null
 }
 
 interface UseListPropertyPickerParams {
@@ -975,12 +909,11 @@ function canPrefetchEntryContent(entry: VaultEntry): boolean {
 
 interface UseNoteListInteractionsParams {
   searched: VaultEntry[]
-  searchedGroups: Array<{ entries: VaultEntry[] }>
+  visibleEntries: VaultEntry[]
   selectedNotePath: string | null
   selection: SidebarSelection
   noteListFilter: NoteListFilter
   isChangesView: boolean
-  entityEntry: VaultEntry | null
   searchVisible: boolean
   toggleSearch: () => void
   onReplaceActiveTab: (entry: VaultEntry) => void
@@ -990,36 +923,7 @@ interface UseNoteListInteractionsParams {
   onAutoTriggerDiff?: () => void
   onDiscardFile?: (relativePath: string) => Promise<void>
   openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
-  onCreateNote: (type?: string, options?: ImmediateCreateOptions) => void
-}
-
-function createNoteRequestForSelection(selection: SidebarSelection): {
-  options?: ImmediateCreateOptions
-  type?: string
-} {
-  if (selection.kind === 'sectionGroup') return { type: selection.type }
-  if (selection.kind === 'folder') {
-    return {
-      options: {
-        creationPath: 'folder_header',
-        folderPath: selection.path,
-        vaultPath: selection.rootPath,
-      },
-    }
-  }
-  return {}
-}
-
-function createNoteForSelection(
-  onCreateNote: (type?: string, options?: ImmediateCreateOptions) => void,
-  selection: SidebarSelection,
-): void {
-  const request = createNoteRequestForSelection(selection)
-  if (request.options) {
-    onCreateNote(request.type, request.options)
-    return
-  }
-  onCreateNote(request.type)
+  onCreateNote: CreateNoteForList
 }
 
 function resolveChangesContextMenuEntry(
@@ -1045,20 +949,10 @@ function openHighlightedChangesContextMenu(
   })
 }
 
-function resolveKeyboardEntries(
-  searched: VaultEntry[],
-  searchedGroups: Array<{ entries: VaultEntry[] }>,
-  entityEntry: VaultEntry | null,
-): VaultEntry[] {
-  return entityEntry ? flattenNeighborhoodEntries(entityEntry, searchedGroups) : searched
-}
-
 function useKeyboardInteractionState(
   options: Pick<
   UseNoteListInteractionsParams,
-  | 'searched'
-  | 'searchedGroups'
-  | 'entityEntry'
+  | 'visibleEntries'
   | 'selectedNotePath'
   | 'searchVisible'
   | 'toggleSearch'
@@ -1067,11 +961,7 @@ function useKeyboardInteractionState(
   | 'onOpenDeletedNote'
   >,
 ) {
-  const { searched, searchedGroups, entityEntry, selectedNotePath, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote } = options
-  const keyboardEntries = useMemo(
-    () => resolveKeyboardEntries(searched, searchedGroups, entityEntry),
-    [entityEntry, searched, searchedGroups],
-  )
+  const { visibleEntries, selectedNotePath, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote } = options
 
   const handleKeyboardOpen = useCallback(
     (entry: VaultEntry) => {
@@ -1098,7 +988,7 @@ function useKeyboardInteractionState(
   )
 
   const noteListKeyboard = useNoteListKeyboard({
-    items: keyboardEntries,
+    items: visibleEntries,
     selectedNotePath,
     onOpen: handleKeyboardOpen,
     onEnterNeighborhood: handleNeighborhoodOpen,
@@ -1107,7 +997,7 @@ function useKeyboardInteractionState(
     toggleSearch,
     enabled: true,
   })
-  const multiSelect = useMultiSelect(keyboardEntries, selectedNotePath)
+  const multiSelect = useMultiSelect(visibleEntries, selectedNotePath)
 
   return { handleNeighborhoodOpen, multiSelect, noteListKeyboard }
 }
@@ -1194,13 +1084,19 @@ function useListKeyDownHandler({
   )
 }
 
+function useClearMultiSelectOnListChange(clearMultiSelect: () => void, noteListFilter: unknown, selection: unknown) {
+  useEffect(() => {
+    void noteListFilter
+    void selection
+    clearMultiSelect()
+  }, [clearMultiSelect, noteListFilter, selection])
+}
+
 export function useNoteListInteractions(options: UseNoteListInteractionsParams) {
-  const { searched, searchedGroups, selectedNotePath, selection, noteListFilter, isChangesView, entityEntry, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote, onOpenInNewWindow, onAutoTriggerDiff, onDiscardFile, openContextMenuForEntry, onCreateNote } = options
+  const { searched, visibleEntries, selectedNotePath, selection, noteListFilter, isChangesView, searchVisible, toggleSearch, onReplaceActiveTab, onEnterNeighborhood, onOpenDeletedNote, onOpenInNewWindow, onAutoTriggerDiff, onDiscardFile, openContextMenuForEntry, onCreateNote } = options
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const { handleNeighborhoodOpen, multiSelect, noteListKeyboard } = useKeyboardInteractionState({
-    searched,
-    searchedGroups,
-    entityEntry,
+    visibleEntries,
     selectedNotePath,
     searchVisible,
     toggleSearch,
@@ -1209,11 +1105,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
     onOpenDeletedNote,
   })
 
-  useEffect(() => {
-    void noteListFilter
-    void selection
-    multiSelect.clear()
-  }, [multiSelect.clear, noteListFilter, selection]) // eslint-disable-line react-hooks/exhaustive-deps -- clear only when selection/filter changes
+  useClearMultiSelectOnListChange(multiSelect.clear, noteListFilter, selection)
 
   const handleClickNote = useNoteClickHandler({
     isChangesView,
@@ -1234,8 +1126,8 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
     handleKeyDown: noteListKeyboard.handleKeyDown,
   })
 
-  const handleCreateNote = useCallback(() => {
-    createNoteForSelection(onCreateNote, selection)
+  const handleCreateNote = useCallback((properties?: InitialNoteProperties) => {
+    createNoteForSelection(onCreateNote, selection, properties)
   }, [onCreateNote, selection])
 
   const toggleGroup = useCallback((label: string) => {

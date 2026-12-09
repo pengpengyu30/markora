@@ -10,13 +10,17 @@ import {
   type UiLanguagePreference,
   type AppLocale,
 } from '../lib/i18n'
-import { DEFAULT_DATE_DISPLAY_FORMAT, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
+import { DEFAULT_DATE_DISPLAY_FORMAT, isShortDateDisplayFormat, normalizeDateDisplayFormat, type DateDisplayFormat } from '../utils/dateDisplay'
 import { resolveAllNotesFileVisibility } from '../utils/allNotesFileVisibility'
 import { useAiAgentPreferences } from './useAiAgentPreferences'
 import type { AiAgentsStatus } from '../lib/aiAgents'
 import { useDocumentThemeMode } from './useDocumentThemeMode'
 import { useTelemetry } from './useTelemetry'
 import { useThemeMode } from './useThemeMode'
+import { useLoadedLocale } from './useLoadedLocale'
+import { useScrollbarVisibility } from './useScrollbarVisibility'
+import { useEditorTypography } from './useEditorTypography'
+import { useExternalOpenFailureToast } from './useExternalOpenFailureToast'
 
 interface AppPreferencesConfig {
   aiAgentsStatus: AiAgentsStatus
@@ -55,8 +59,27 @@ export function useAppLocale(): AppLocale {
   return useContext(AppPreferencesContext).appLocale
 }
 
-export function useDateDisplayFormat(): DateDisplayFormat {
-  return useContext(AppPreferencesContext).dateDisplayFormat
+export function useDateDisplayFormat(scope?: 'note-list'): DateDisplayFormat {
+  const { dateDisplayFormat } = useContext(AppPreferencesContext)
+  return scope !== 'note-list' && isShortDateDisplayFormat(dateDisplayFormat)
+    ? DEFAULT_DATE_DISPLAY_FORMAT
+    : dateDisplayFormat
+}
+
+function useAppLanguage(language: Settings['ui_language']) {
+  const systemLocale = useMemo(
+    () => resolveEffectiveLocale(SYSTEM_UI_LANGUAGE, getBrowserLanguagePreferences()),
+    [],
+  )
+  const appLocale = useLoadedLocale(useMemo(
+    () => resolveEffectiveLocale(language, [systemLocale]),
+    [language, systemLocale],
+  ))
+  useEffect(() => {
+    document.documentElement.lang = appLocale
+  }, [appLocale])
+
+  return { appLocale, systemLocale }
 }
 
 export function useAppPreferences({
@@ -66,14 +89,7 @@ export function useAppPreferences({
   settings,
   settingsLoaded,
 }: AppPreferencesConfig) {
-  const systemLocale = useMemo(
-    () => resolveEffectiveLocale(SYSTEM_UI_LANGUAGE, getBrowserLanguagePreferences()),
-    [],
-  )
-  const appLocale = useMemo(
-    () => resolveEffectiveLocale(settings.ui_language, [systemLocale]),
-    [settings.ui_language, systemLocale],
-  )
+  const { appLocale, systemLocale } = useAppLanguage(settings.ui_language)
   const dateDisplayFormat = useMemo(
     () => normalizeDateDisplayFormat(settings.date_display_format) ?? DEFAULT_DATE_DISPLAY_FORMAT,
     [settings.date_display_format],
@@ -84,12 +100,10 @@ export function useAppPreferences({
   )
   const selectedUiLanguage: UiLanguagePreference = settings.ui_language ?? SYSTEM_UI_LANGUAGE
 
-  useEffect(() => {
-    document.documentElement.lang = appLocale
-  }, [appLocale])
-
   useThemeMode(settings.theme_mode, settingsLoaded)
   const documentThemeMode = useDocumentThemeMode()
+  useScrollbarVisibility(settings.always_show_scrollbars, `${settings.theme_mode ?? ''}:${documentThemeMode}`)
+  useEditorTypography(settings.editor_font_family, settings.editor_font_size)
   const handleToggleThemeMode = useCallback(() => {
     const theme_mode = documentThemeMode === 'dark' ? 'light' : 'dark'
     void saveSettings({ ...settings, theme_mode })
@@ -110,6 +124,7 @@ export function useAppPreferences({
   })
 
   useTelemetry(settings, settingsLoaded)
+  useExternalOpenFailureToast(appLocale, onToast)
 
   return {
     aiAgentPreferences,

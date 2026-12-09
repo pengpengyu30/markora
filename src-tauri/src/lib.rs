@@ -40,6 +40,8 @@ mod pi_config;
 mod pi_discovery;
 mod pi_events;
 pub mod search;
+#[cfg(desktop)]
+mod session_end;
 pub mod settings;
 pub mod telemetry;
 pub mod vault;
@@ -281,6 +283,7 @@ macro_rules! app_invoke_handler {
             commands::validate_note_content,
             commands::create_note_content,
             commands::save_note_content,
+            commands::save_note_content_bytes,
             commands::update_frontmatter,
             commands::delete_frontmatter_property,
             commands::rename_note,
@@ -354,6 +357,7 @@ macro_rules! app_invoke_handler {
             commands::open_vault_in_new_window,
             commands::trigger_menu_command,
             commands::update_current_window_min_size,
+            commands::update_macos_traffic_light_position,
             commands::perform_current_window_titlebar_double_click,
             commands::save_settings,
             commands::save_ai_workspace_sessions,
@@ -372,6 +376,7 @@ macro_rules! app_invoke_handler {
             commands::get_mcp_config_snippet,
             commands::get_opencode_mcp_config_snippet,
             commands::copy_text_to_clipboard,
+            commands::copy_rich_content_to_clipboard,
             commands::read_text_from_clipboard,
             commands::sync_mcp_bridge_vault,
             commands::get_process_memory_snapshot,
@@ -383,8 +388,12 @@ macro_rules! app_invoke_handler {
             commands::export_current_webview_pdf,
             commands::resolve_sheet_external_formula_inputs,
             commands::list_views,
+            commands::list_base_views,
             commands::save_view_cmd,
             commands::delete_view_cmd,
+            commands::list_collection_layouts,
+            commands::save_collection_layout_cmd,
+            commands::delete_collection_layout_cmd,
             vault_watcher::start_vault_watcher,
             vault_watcher::stop_vault_watcher
         ]
@@ -405,6 +414,8 @@ fn handle_run_event(app_handle: &tauri::AppHandle, event: &tauri::RunEvent) {
         let state: tauri::State<'_, desktop_runtime::WsBridgeChild> = app_handle.state();
         desktop_runtime::stop_ws_bridge_on_exit(&state);
     }
+
+    session_end::handle_run_event(app_handle, event);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -426,6 +437,7 @@ pub fn run() {
             Vec::new(),
         )))
         .manage(window_state::MainWindowFrameState::default())
+        .manage(session_end::ExitLifecycle::default())
         .manage(vault_watcher::VaultWatcherState::new());
 
     with_invoke_handler(builder)

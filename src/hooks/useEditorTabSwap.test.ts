@@ -44,6 +44,43 @@ describe('useEditorTabSwap raw mode sync', () => {
     expect(mockEditor.replaceBlocks).toHaveBeenCalled()
   })
 
+  it('starts a rich editor swap without waiting for a later paint', async () => {
+    const tabA = makeTab('a.md', 'Note A')
+    const tabB = makeTab('b.md', 'Note B')
+    const { mockEditor, rerender } = await createSwapHarness({
+      initialProps: { tabs: [tabA], activeTabPath: 'a.md', rawMode: false },
+    })
+    mockEditor.tryParseMarkdownToBlocks.mockClear()
+
+    await act(async () => {
+      rerender({ tabs: [tabB], activeTabPath: 'b.md', rawMode: false })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockEditor.tryParseMarkdownToBlocks).toHaveBeenCalledWith(expect.stringContaining('Note B'))
+  })
+
+  it('drops a deferred tab swap when the editor unmounts before it runs', async () => {
+    const tabA = makeTab('a.md', 'Note A')
+    const tabB = makeTab('b.md', 'Note B')
+    const { mockEditor, rerender, unmount } = await createSwapHarness({
+      initialProps: { tabs: [tabA], activeTabPath: 'a.md', rawMode: false },
+    })
+    mockEditor.replaceBlocks.mockClear()
+    const swapListener = vi.fn()
+    window.addEventListener('laputa:editor-tab-swapped', swapListener)
+
+    rerender({ tabs: [tabA, tabB], activeTabPath: 'b.md', rawMode: false })
+    unmount()
+    await flushEditorTick()
+    await flushEditorTick()
+
+    expect(mockEditor.replaceBlocks).not.toHaveBeenCalled()
+    expect(swapListener).not.toHaveBeenCalled()
+    window.removeEventListener('laputa:editor-tab-swapped', swapListener)
+  })
+
   it('signals when the target tab content has been applied', async () => {
     const swapListener = vi.fn()
     window.addEventListener('laputa:editor-tab-swapped', swapListener)
