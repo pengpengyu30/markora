@@ -36,5 +36,11 @@ jobs:
             exit 0
           fi
 
-          git merge -X theirs --no-edit upstream/main
+          git merge -X theirs --no-edit upstream/main || {
+            git diff --name-only --diff-filter=U | while read file; do
+              git rm -f -- "$file"
+            done
+
+            git commit --no-edit
+          }
           git push origin main
