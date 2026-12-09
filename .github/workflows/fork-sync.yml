@@ -22,7 +22,6 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-
       - name: Merge upstream main
         run: |
           git config user.name "github-actions[bot]"
@@ -36,11 +35,44 @@ jobs:
             exit 0
           fi
 
+          cp -a .github/workflows /tmp/my-workflows
+
           git merge -X theirs --no-edit upstream/main || {
-            git diff --name-only --diff-filter=U | while read file; do
+            git diff --name-only --diff-filter=U | while IFS= read -r file; do
               git rm -f -- "$file"
             done
 
             git commit --no-edit
           }
+
+          git rm -rf .github/workflows || true
+
+          mkdir -p .github/workflows
+          cp -a /tmp/my-workflows/. .github/workflows/
+
+          git add .github/workflows
+          git commit -m "Keep local GitHub workflows"
+
           git push origin main
+
+#       - name: Merge upstream main
+#         run: |
+#           git config user.name "github-actions[bot]"
+#           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+# 
+#           git remote add upstream https://github.com/refactoringhq/tolaria.git
+#           git fetch upstream main
+# 
+#           if git merge-base --is-ancestor upstream/main HEAD; then
+#             echo "main is already up to date with upstream/main"
+#             exit 0
+#           fi
+# 
+#           git merge -X theirs --no-edit upstream/main || {
+#             git diff --name-only --diff-filter=U | while read file; do
+#               git rm -f -- "$file"
+#             done
+# 
+#             git commit --no-edit
+#           }
+#           git push origin main
