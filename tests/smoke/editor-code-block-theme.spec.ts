@@ -51,6 +51,18 @@ ${NAVIGATION_SNIPPET}
 \`\`\`
 
 ${NAVIGATION_AFTER_TEXT}
+
+\`\`\`rust
+fn main() {
+    let primes = vec![2, 3, 5, 7];
+    let prime_squares = primes.into_iter().map(|p| p * p).collect::<Vec<_>>();
+    println!("prime_squares: {prime_squares:?}");
+}
+\`\`\`
+
+\`\`\`rs
+fn alias_example() {}
+\`\`\`
 `)
 }
 
@@ -128,6 +140,25 @@ async function codeBlockLineNumberGeometry(codeBlock: Locator) {
       sourceLeftOffset: firstSourceRect.left - blockRect.left,
     }
   })
+}
+
+async function expectCodeBlockControls(block: Locator, language: string) {
+  await block.hover()
+  const picker = block.page().locator('.editor__code-block-language-overlay').getByRole('combobox')
+  const copy = block.page().getByRole('button', { name: 'Copy code to clipboard' })
+  await expect(picker).toHaveText(language)
+  await expect(copy).toBeVisible()
+  const [frame, source, label, button] = await Promise.all(
+    [block, block.locator('pre code'), picker, copy].map(element => element.boundingBox()),
+  )
+  if (!frame || !source || !label || !button) throw new Error(`Missing ${language} code block geometry`)
+  expect(label.x).toBeGreaterThanOrEqual(frame.x)
+  expect(label.x + label.width).toBeLessThanOrEqual(button.x)
+  expect(button.x + button.width).toBeLessThanOrEqual(frame.x + frame.width)
+  for (const control of [label, button]) {
+    expect(control.y).toBeGreaterThanOrEqual(frame.y)
+    expect(control.y + control.height).toBeLessThanOrEqual(source.y)
+  }
 }
 
 async function pasteMarkdownCodeBlock(page: Page, source: string) {
@@ -278,6 +309,41 @@ test.describe('Editor code block theme', () => {
     ))).toBeGreaterThan(1)
   })
 
+  test('keeps the language picker and copy button above the source at different zoom levels @smoke', async ({ page }) => {
+    const note = path.join(tempVaultDir, CODE_NOTE_RELATIVE_PATH)
+    const original = fs.readFileSync(note, 'utf8')
+    await page.setViewportSize({ width: 1510, height: 900 })
+    await openFixtureVault(page, tempVaultDir)
+    await page.keyboard.press('ControlOrMeta+=')
+    await expect(page.getByTestId('status-zoom')).toHaveText('110%')
+    await page.getByTestId('note-list-container').getByText(CODE_NOTE_TITLE, { exact: true }).click()
+    const blocks = page.locator('.bn-block-content[data-content-type="codeBlock"]')
+    const rust = blocks.filter({ hasText: 'fn main' })
+    await expect(rust.locator('.shiki').first()).toBeVisible()
+    await expectCodeBlockControls(rust, 'Rust')
+    await expectCodeBlockControls(blocks.filter({ hasText: NAVIGATION_SNIPPET }), 'Plain Text')
+
+    await page.keyboard.press('ControlOrMeta+0')
+    await expectCodeBlockControls(blocks.filter({ hasText: 'function paint' }), 'TypeScript')
+    await page.keyboard.press('ControlOrMeta+-')
+    await page.keyboard.press('ControlOrMeta+-')
+    await expect(page.getByTestId('status-zoom')).toHaveText('80%')
+    await expectCodeBlockControls(blocks.filter({ hasText: 'fn alias_example' }), 'Rust')
+    expect(fs.readFileSync(note, 'utf8')).toBe(original)
+  })
+
+  test('omits interactive code controls from the printed note', async ({ page }) => {
+    await openFixtureVault(page, tempVaultDir)
+    await page.getByTestId('note-list-container').getByText(CODE_NOTE_TITLE, { exact: true }).click()
+    const rust = page.locator('[data-content-type="codeBlock"]').filter({ hasText: 'fn main' })
+    await rust.hover()
+    await expect(rust.getByRole('combobox')).toBeVisible()
+    await page.evaluate(() => document.body.classList.add('markora-note-pdf-exporting'))
+    await page.emulateMedia({ media: 'print' })
+    await expect(rust.locator('pre code')).toBeVisible()
+    await expect(rust.locator('button:visible')).toHaveCount(0)
+  })
+
   test('creates a code block by shortcut and scopes select-all to its source', async ({ page }) => {
     await openFixtureVault(page, tempVaultDir)
     const noteItem = page.locator('[data-testid="note-list-container"]')
@@ -331,6 +397,8 @@ test.describe('Editor code block theme', () => {
     await expect(languageTrigger).toBeVisible()
     await expect(languageTrigger).toBeEnabled()
     await expect(languageTrigger).toHaveText('Plain Text')
+    await expect(languageTrigger).toHaveCSS('cursor', 'pointer')
+    await expect(languageTrigger).toHaveCSS('height', '28px')
 
     await languageTrigger.click()
     const cppOption = page.getByRole('option', { name: 'C++' })

@@ -467,7 +467,8 @@ body.mac-chrome .app:not(:has(.app__sidebar), :has(.app__note-list)) .breadcrumb
     color: #111 !important;
   }
 
-  body.markora-note-pdf-exporting :is(.editor__code-block-copy, .mermaid-diagram__expand-button, .tldraw-whiteboard__resize-handle, .tlui-layout, .tlui-popover, [data-radix-popper-content-wrapper]) {
+  body.markora-note-pdf-exporting .bn-block-content[data-content-type="codeBlock"] > div,
+  body.markora-note-pdf-exporting :is(.mermaid-diagram__expand-button, .tldraw-whiteboard__resize-handle, .tlui-layout, .tlui-popover, [data-radix-popper-content-wrapper]) {
     display: none !important;
   }
 }

@@ -824,12 +824,14 @@ body.tldraw-whiteboard-fullscreen-open {
   background-color: var(--editor-code-block-background) !important;
   border: 1px solid var(--editor-code-block-border);
   color: var(--editor-code-block-text) !important;
+  flex-direction: column;
   position: relative;
 }
 
 .editor__code-block-copy {
-  position: absolute;
-  z-index: 4;
+  display: flex;
+  margin-inline-start: auto;
+  order: 1;
 }
 
 .editor__code-block-copy [data-editor-code-copy-button] {
@@ -854,14 +856,28 @@ body.tldraw-whiteboard-fullscreen-open {
   white-space: pre-wrap;
 }
 
+@media screen {
+  .editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] > pre {
+    padding-top: 0;
+  }
+}
+
+/* Reserve the row before hover so showing the controls never moves the source. */
+.editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] > div {
+  align-items: center;
+  display: flex;
+  margin: 4px 8px 0.35rem 16px;
+  min-height: 2rem;
+  user-select: none;
+}
+
 .editor__code-block-language-overlay {
-  position: fixed;
-  z-index: 30;
-  pointer-events: auto;
+  min-width: 0;
 }
 
 .editor__code-block-language-trigger {
-  min-width: 5rem;
+  max-width: 100%;
+  min-width: min(5rem, 100%);
 }
 
 .editor__code-block-language-trigger:disabled {

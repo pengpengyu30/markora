@@ -420,78 +420,25 @@ function normalizeSuggestionQuery(query: string, triggerCharacter: string): stri
 
 const CODE_BLOCK_COPY_RESET_MS = 1200
 
-type CodeBlockCopyTarget = {
-  codeBlock: HTMLElement
-  left: number
-  top: number
-}
-
-function codeBlockCopyTarget(codeBlock: HTMLElement, container: HTMLElement): CodeBlockCopyTarget {
-  const codeBlockRect = codeBlock.getBoundingClientRect()
-  const containerRect = container.getBoundingClientRect()
-
-  return {
-    codeBlock,
-    left: codeBlockRect.right - containerRect.left + container.scrollLeft - 30,
-    top: codeBlockRect.top - containerRect.top + container.scrollTop + 6,
-  }
-}
-
-function sameCopyTarget(left: CodeBlockCopyTarget | null, right: CodeBlockCopyTarget): boolean {
-  return Boolean(left && left.codeBlock === right.codeBlock && left.left === right.left && left.top === right.top)
-}
-
 function useCodeBlockCopyTarget(containerRef: React.RefObject<HTMLDivElement | null>) {
-  const [copyTarget, setCopyTarget] = useState<CodeBlockCopyTarget | null>(null)
+  const [copyTarget, setCopyTarget] = useState<HTMLElement | null>(null)
 
-  const showCopyTarget = useCallback(
-    (codeBlock: HTMLElement) => {
-    const container = containerRef.current
-      if (!container?.contains(codeBlock)) return
-
-    const nextTarget = codeBlockCopyTarget(codeBlock, container)
-      setCopyTarget((previous) => (sameCopyTarget(previous, nextTarget) ? previous : nextTarget))
+  const updateCopyTarget = useCallback(
+    ({ target }: React.MouseEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => {
+      const container = containerRef.current
+      if (!(target instanceof Element) || !container) return
+      const codeBlock = target.closest<HTMLElement>(CODE_BLOCK_SELECTOR)
+      setCopyTarget(codeBlock && container.contains(codeBlock) ? codeBlock : null)
     },
     [containerRef],
   )
 
-  const updateFromEventTarget = useCallback(
-    (target: EventTarget | null) => {
-    const container = containerRef.current
-    if (!(target instanceof HTMLElement) || !container) return
-    if (target.closest('[data-editor-code-copy]')) return
-
-    const codeBlock = target.closest<HTMLElement>(CODE_BLOCK_SELECTOR)
-    if (codeBlock && container.contains(codeBlock)) {
-      showCopyTarget(codeBlock)
-      return
-    }
-
-    setCopyTarget(null)
-    },
-    [containerRef, showCopyTarget],
-  )
-
-  const handleMouseMove = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-    updateFromEventTarget(event.target)
-    },
-    [updateFromEventTarget],
-  )
-
-  const handleFocus = useCallback(
-    (event: React.FocusEvent<HTMLDivElement>) => {
-    updateFromEventTarget(event.target)
-    },
-    [updateFromEventTarget],
-  )
-
   const clearCopyTarget = useCallback(() => setCopyTarget(null), [])
 
-  return { clearCopyTarget, copyTarget, handleFocus, handleMouseMove }
+  return { clearCopyTarget, copyTarget, updateCopyTarget }
 }
 
-function CodeBlockCopyButton({ copyTarget, locale }: { copyTarget: CodeBlockCopyTarget; locale: AppLocale }) {
+function CodeBlockCopyButton({ copyTarget, locale }: { copyTarget: HTMLElement; locale: AppLocale }) {
   const [active, setActive] = useState(false)
   const resetTimerRef = useRef<number | null>(null)
   const t = useMemo(() => createTranslator(locale), [locale])
@@ -509,7 +456,7 @@ function CodeBlockCopyButton({ copyTarget, locale }: { copyTarget: CodeBlockCopy
     event.preventDefault()
     event.stopPropagation()
 
-    void writeClipboardText(codeBlockText(copyTarget.codeBlock))
+    void writeClipboardText(codeBlockText(copyTarget))
       .then(() => {
         setActive(true)
         if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current)
@@ -530,12 +477,13 @@ function CodeBlockCopyButton({ copyTarget, locale }: { copyTarget: CodeBlockCopy
     event.stopPropagation()
   }, [])
 
-  return (
+  const header = copyTarget.querySelector(':scope > div[contenteditable="false"]')
+  if (!header) return null
+  return createPortal(
     <div
       className="editor__code-block-copy"
       contentEditable={false}
       data-editor-code-copy
-      style={{ left: copyTarget.left, top: copyTarget.top }}
     >
       <ActionTooltip copy={{ label }} side="left" align="center">
         <Button
@@ -555,7 +503,8 @@ function CodeBlockCopyButton({ copyTarget, locale }: { copyTarget: CodeBlockCopy
           <Copy aria-hidden="true" className="size-6" weight={active ? 'fill' : 'regular'} />
         </Button>
       </ActionTooltip>
-    </div>
+    </div>,
+    header,
   )
 }
 
@@ -1368,12 +1317,7 @@ export function SingleEditorView(options: {
     vaultPath,
   })
   const lightbox = useImageLightbox({ containerRef })
-  const {
-    clearCopyTarget,
-    copyTarget,
-    handleFocus: handleCodeBlockCopyFocus,
-    handleMouseMove: handleCodeBlockCopyMouseMove,
-  } = useCodeBlockCopyTarget(containerRef)
+  const { clearCopyTarget, copyTarget, updateCopyTarget } = useCodeBlockCopyTarget(containerRef)
   useBlockNoteSideMenuHoverGuard(containerRef)
   useEditorLinkActivation(containerRef, onNavigateWikilink, vaultPath, sourceEntry?.path)
 
@@ -1444,10 +1388,10 @@ export function SingleEditorView(options: {
   })
   const handleFocusCapture = useCallback(
     (event: React.FocusEvent<HTMLDivElement>) => {
-    activatePlainTextPaste()
-    handleCodeBlockCopyFocus(event)
+      activatePlainTextPaste()
+      updateCopyTarget(event)
     },
-    [activatePlainTextPaste, handleCodeBlockCopyFocus],
+    [activatePlainTextPaste, updateCopyTarget],
   )
   const handleMouseDownCapture = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -1496,7 +1440,7 @@ export function SingleEditorView(options: {
       onFocusCapture={handleFocusCapture}
       onMouseLeave={clearCopyTarget}
       onMouseDownCapture={handleMouseDownCapture}
-      onMouseMove={handleCodeBlockCopyMouseMove}
+      onMouseMove={updateCopyTarget}
       onPasteCapture={handlePasteCapture}
     >
       {isDragOver && (

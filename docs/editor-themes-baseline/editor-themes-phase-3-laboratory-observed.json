@@ -1,0 +1,1154 @@
+[
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "light",
+    "widthMode": "theme",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "light",
+    "widthMode": "normal",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "light",
+    "widthMode": "wide",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "dark",
+    "widthMode": "theme",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "dark",
+    "widthMode": "normal",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 1000
+    },
+    "variant": "dark",
+    "widthMode": "wide",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 1440,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 683,
+        "editorWidth": 681,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "light",
+    "widthMode": "theme",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "theme",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "light",
+    "widthMode": "normal",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "normal",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "light",
+    "widthMode": "wide",
+    "rootTheme": "light",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(255, 255, 255)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(246, 248, 251)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(252, 249, 245)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "light",
+        "widthMode": "wide",
+        "canvas": "rgb(247, 249, 252)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "dark",
+    "widthMode": "theme",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "theme",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "dark",
+    "widthMode": "normal",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "normal",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  },
+  {
+    "viewport": {
+      "name": "narrow",
+      "width": 390,
+      "height": 900
+    },
+    "variant": "dark",
+    "widthMode": "wide",
+    "rootTheme": "dark",
+    "previewCount": 4,
+    "pageScrollWidth": 390,
+    "previews": [
+      {
+        "theme": "default",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(31, 30, 27)",
+        "fontFamily": "Inter, -apple-system, \"system-ui\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "code",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(17, 24, 39)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "14px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "editorial",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(33, 29, 27)",
+        "fontFamily": "\"Tolaria Source Serif\", Georgia, \"Songti SC\", \"Noto Serif CJK SC\", serif",
+        "fontSize": "16px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      },
+      {
+        "theme": "canvas",
+        "variant": "dark",
+        "widthMode": "wide",
+        "canvas": "rgb(32, 34, 37)",
+        "fontFamily": "\"Tolaria Inter\", -apple-system, \"system-ui\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Noto Sans CJK SC\", sans-serif",
+        "fontSize": "15px",
+        "previewWidth": 362,
+        "editorWidth": 360,
+        "content": {
+          "callouts": 7,
+          "highlights": 5,
+          "tables": 1,
+          "math": 1,
+          "mermaid": 1,
+          "image": 1,
+          "mixedCjk": true
+        }
+      }
+    ],
+    "fonts": {
+      "inter": true,
+      "serif": true,
+      "mono": true
+    },
+    "alerts": 0
+  }
+]

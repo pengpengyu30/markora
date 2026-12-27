@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CodeBlockLanguageControls } from './codeBlockLanguageControls'
 
-function codeBlockDom({ includeNative = true }: { includeNative?: boolean } = {}) {
+function codeBlockDom() {
   const editorElement = document.createElement('div')
   editorElement.className = 'bn-editor'
   editorElement.setAttribute('contenteditable', 'false')
@@ -15,15 +15,9 @@ function codeBlockDom({ includeNative = true }: { includeNative?: boolean } = {}
   blockContent.className = 'bn-block-content'
   blockContent.dataset.contentType = 'codeBlock'
 
-  const nativeControl = includeNative ? document.createElement('select') : null
-  if (nativeControl) {
-    nativeControl.disabled = true
-    nativeControl.append(new Option('Plain Text', 'text'), new Option('C++', 'cpp'))
-    nativeControl.value = 'text'
-    const controlHost = document.createElement('div')
-    controlHost.appendChild(nativeControl)
-    blockContent.appendChild(controlHost)
-  }
+  const controlHost = document.createElement('div')
+  controlHost.setAttribute('contenteditable', 'false')
+  blockContent.appendChild(controlHost)
   const pre = document.createElement('pre')
   pre.appendChild(document.createElement('code'))
   blockContent.appendChild(pre)
@@ -31,12 +25,12 @@ function codeBlockDom({ includeNative = true }: { includeNative?: boolean } = {}
   editorElement.appendChild(blockContainer)
   document.body.appendChild(editorElement)
 
-  return { blockContent, editorElement, nativeControl }
+  return { blockContent, editorElement }
 }
 
 describe('CodeBlockLanguageControls', () => {
   it('mounts one live picker only when a code block is interacted with', async () => {
-    const { blockContent, editorElement } = codeBlockDom({ includeNative: false })
+    const { blockContent, editorElement } = codeBlockDom()
     const editor = {
       domElement: editorElement,
       getBlock: vi.fn(() => ({ id: 'code-block-1', type: 'codeBlock', props: { language: 'text' } })),
@@ -59,6 +53,7 @@ describe('CodeBlockLanguageControls', () => {
       return control
     })
     expect(trigger.closest('[data-code-block-id]')).toHaveAttribute('data-code-block-id', 'code-block-1')
+    expect(blockContent).toContainElement(trigger)
     expect(trigger).toBeDisabled()
 
     await act(async () => {
@@ -68,7 +63,14 @@ describe('CodeBlockLanguageControls', () => {
     await waitFor(() => expect(trigger).toBeEnabled())
 
     fireEvent.click(trigger)
-    fireEvent.click(await screen.findByRole('option', { name: 'C++' }))
+    const option = await screen.findByRole('option', { name: 'C++' })
+    // The modal list disables pointer events on the trigger while moving focus into the list.
+    fireEvent.pointerOut(trigger, { relatedTarget: document.documentElement })
+    await act(async () => {
+      await new Promise(requestAnimationFrame)
+    })
+    expect(option).toBeVisible()
+    fireEvent.click(option)
 
     expect(editor.updateBlock).toHaveBeenCalledWith('code-block-1', {
       props: { language: 'cpp' },
@@ -76,7 +78,7 @@ describe('CodeBlockLanguageControls', () => {
   })
 
   it('keeps the picker mounted while the pointer enters the portaled option list', async () => {
-    const { blockContent, editorElement } = codeBlockDom({ includeNative: false })
+    const { blockContent, editorElement } = codeBlockDom()
     const editor = {
       domElement: editorElement,
       getBlock: vi.fn(() => ({ id: 'code-block-1', type: 'codeBlock', props: { language: 'markdown' } })),

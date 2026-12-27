@@ -337,11 +337,13 @@ export function renderEditorHarnessInScrollArea(editor = createEditor()) {
 export function createCodeBlockFixture(text: string) {
   const codeBlock = document.createElement('div')
   codeBlock.setAttribute('data-content-type', 'codeBlock')
+  const header = document.createElement('div')
+  header.setAttribute('contenteditable', 'false')
   const pre = document.createElement('pre')
   const code = document.createElement('code')
   code.textContent = text
   pre.appendChild(code)
-  codeBlock.appendChild(pre)
+  codeBlock.append(header, pre)
   return { codeBlock, code }
 }
 

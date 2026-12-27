@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { getLanguageId } from '@blocknote/core'
 import type { useCreateBlockNote } from '@blocknote/react'
 import { createTolariaCodeBlockOptions } from './codeBlockOptions'
-import { BLOCK_CONTAINER_SELECTOR } from './tolariaBlockNoteDom'
+import { BLOCK_CONTAINER_SELECTOR, blockElementById } from './tolariaBlockNoteDom'
 import {
   Select,
   SelectContent,
@@ -16,10 +17,8 @@ type CodeBlockLanguageEditor = ReturnType<typeof useCreateBlockNote>
 type CodeBlockLanguageTarget = {
   blockId: string
   editable: boolean
-  height: number
+  host: HTMLElement
   language: string
-  left: number
-  top: number
 }
 
 type CodeBlockLanguageBlock = {
@@ -27,50 +26,23 @@ type CodeBlockLanguageBlock = {
   type?: unknown
 }
 
-type LanguageSelectControl = Element & { value: string }
-
-const NATIVE_LANGUAGE_CONTROL_SELECTOR =
-  '.bn-block-content[data-content-type="codeBlock"] > div > select'
 const CODE_BLOCK_SELECTOR = '.bn-block-content[data-content-type="codeBlock"]'
-
+const CODE_BLOCK_OPTIONS = createTolariaCodeBlockOptions()
 const LANGUAGE_OPTIONS = Object.entries(
-  createTolariaCodeBlockOptions().supportedLanguages ?? {},
+  CODE_BLOCK_OPTIONS.supportedLanguages ?? {},
 ).map(([id, language]) => ({ id, name: language.name }))
 
-function liveCodeBlock(editor: CodeBlockLanguageEditor, blockId: string): boolean {
-  try {
-    return editor.getBlock(blockId)?.type === 'codeBlock'
-  } catch {
-    return false
-  }
-}
-
-function blockLanguage(editor: CodeBlockLanguageEditor, blockId: string): string {
+function blockLanguage(editor: CodeBlockLanguageEditor, blockId: string): string | null {
   try {
     const block = editor.getBlock(blockId) as CodeBlockLanguageBlock | undefined
-    const language = block?.type === 'codeBlock' ? block.props?.language : undefined
-    return typeof language === 'string' && language.length > 0 ? language : 'text'
+    if (block?.type !== 'codeBlock') return null
+    const language = block.props?.language
+    // Resolve fence aliases only for display, leaving the source spelling intact.
+    return typeof language === 'string'
+      ? getLanguageId(CODE_BLOCK_OPTIONS, language.toLowerCase()) ?? 'text'
+      : 'text'
   } catch {
-    return 'text'
-  }
-}
-
-function languageControlTarget(
-  editor: CodeBlockLanguageEditor,
-  blockId: string,
-  codeBlock: HTMLElement,
-  nativeControl?: LanguageSelectControl,
-): CodeBlockLanguageTarget {
-  const rect = (nativeControl ?? codeBlock).getBoundingClientRect()
-  const width = 160
-  return {
-    blockId,
-    editable: editor.isEditable
-      && codeBlock.closest('.bn-editor')?.getAttribute('contenteditable') !== 'false',
-    height: nativeControl ? rect.height : 28,
-    language: nativeControl?.value || blockLanguage(editor, blockId),
-    left: nativeControl ? rect.left : Math.max(rect.left + 8, rect.right - width - 8),
-    top: nativeControl ? rect.top : rect.top + 4,
+    return null
   }
 }
 
@@ -78,13 +50,19 @@ function codeBlockLanguageTargetForId(
   editor: CodeBlockLanguageEditor,
   blockId: string,
 ): CodeBlockLanguageTarget | null {
-  const blockContainer = Array.from(document.querySelectorAll(BLOCK_CONTAINER_SELECTOR))
-    .find((element) => element.getAttribute('data-id') === blockId)
-  const codeBlock = blockContainer?.querySelector<HTMLElement>(CODE_BLOCK_SELECTOR)
-  if (!codeBlock) return null
-  const nativeControl = blockContainer?.querySelector<LanguageSelectControl>(NATIVE_LANGUAGE_CONTROL_SELECTOR) ?? undefined
-  if (!liveCodeBlock(editor, blockId)) return null
-  return languageControlTarget(editor, blockId, codeBlock, nativeControl)
+  const root: HTMLElement | undefined = editor.domElement
+  if (!root) return null
+  const block = blockElementById(root, blockId)
+  const host = block?.querySelector<HTMLElement>(`${CODE_BLOCK_SELECTOR} > div[contenteditable="false"]`)
+  if (!host) return null
+  const language = blockLanguage(editor, blockId)
+  if (!language) return null
+  return {
+    blockId,
+    editable: editor.isEditable && root.getAttribute('contenteditable') !== 'false',
+    host,
+    language,
+  }
 }
 
 function blockIdFromElement(element: Element | null): string | null {
@@ -111,10 +89,8 @@ function sameTarget(
   if (!current || !next) return false
   return current.blockId === next.blockId
     && current.editable === next.editable
-    && current.height === next.height
+    && current.host === next.host
     && current.language === next.language
-    && current.left === next.left
-    && current.top === next.top
 }
 
 function useCodeBlockLanguageTargets(editor: CodeBlockLanguageEditor) {
@@ -138,6 +114,8 @@ function useCodeBlockLanguageTargets(editor: CodeBlockLanguageEditor) {
       if (nextBlockId) setActiveBlockId(nextBlockId)
     }
     const handlePointerOut = (event: PointerEvent) => {
+      // A modal Select can redirect the pointer to <html> while its list has focus.
+      if (languagePickerSurfaceTarget(document.activeElement)) return
       const relatedTarget = event.relatedTarget
       if (languagePickerSurfaceTarget(relatedTarget) || blockIdFromTarget(relatedTarget) !== null) return
       if (languagePickerSurfaceTarget(event.target) || blockIdFromTarget(event.target) !== null) {
@@ -170,8 +148,6 @@ function useCodeBlockLanguageTargets(editor: CodeBlockLanguageEditor) {
     document.addEventListener('focusin', handleFocusIn, true)
     document.addEventListener('focusout', handleFocusOut, true)
     const unsubscribe = editor.onChange?.(refresh) ?? (() => {})
-    window.addEventListener('resize', refresh)
-    document.addEventListener('scroll', refresh, true)
     refresh()
 
     return () => {
@@ -182,8 +158,6 @@ function useCodeBlockLanguageTargets(editor: CodeBlockLanguageEditor) {
       document.removeEventListener('focusin', handleFocusIn, true)
       document.removeEventListener('focusout', handleFocusOut, true)
       unsubscribe()
-      window.removeEventListener('resize', refresh)
-      document.removeEventListener('scroll', refresh, true)
     }
   }, [activeBlockId, editor])
 
@@ -246,7 +220,6 @@ export function CodeBlockLanguageControls({ editor }: { editor: CodeBlockLanguag
     <div
       className="editor__code-block-language-overlay"
       data-code-block-id={target.blockId}
-      style={{ left: target.left, minHeight: target.height, top: target.top }}
     >
       <CodeBlockLanguagePicker
         blockId={target.blockId}
@@ -255,7 +228,7 @@ export function CodeBlockLanguageControls({ editor }: { editor: CodeBlockLanguag
         language={target.language}
       />
     </div>,
-    document.body,
+    target.host,
     target.blockId,
   )
 }

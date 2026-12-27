@@ -419,15 +419,17 @@ const codeBlockRender = codeBlock.implementation?.render
 if (typeof codeBlockRender === 'function') {
   codeBlock.implementation.render = function (block, editor) {
     const rendered = codeBlockRender.call(this, block, editor)
-    rendered.dom.querySelectorAll('select').forEach((select) => {
-      const wrapper = select.parentElement
-      if (wrapper?.getAttribute('contenteditable') === 'false' && wrapper.children.length === 1) {
-        wrapper.remove()
-      } else {
-        select.remove()
-      }
-    })
-    return rendered
+    // Keep the non-editable header for the active controls without retaining the option list.
+    const header = rendered.dom.querySelector(':scope > div[contenteditable="false"]')
+    rendered.dom.querySelector('select')?.remove()
+    return {
+      ...rendered,
+      // React updates to the header must not make ProseMirror reparse the code block.
+      ignoreMutation(mutation) {
+        if (mutation.type !== 'selection' && header?.contains(mutation.target)) return true
+        return rendered.ignoreMutation?.(mutation) ?? false
+      },
+    }
   }
 }
 const audioBlock = AudioBlockSpec()

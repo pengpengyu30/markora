@@ -173,7 +173,7 @@ test.describe('Editor theme Phase 6 complex Markdown', () => {
         expect(snapshot.appearance).toBe(appearance)
         expect(snapshot.editorIsStable).toBe(true)
         expect(snapshot.code.blockCount).toBe(2)
-        expect(snapshot.code.visibleLineNumberCount > 0).toBe(themeId === 'code')
+        expect(snapshot.code.visibleLineNumberCount > 0).toBe(variant.behavior.showRichCodeBlockLineNumbers)
         expect(snapshot.code.background).toBe(cssRgb(variant.compatibility.editorCodeBlockBackground))
         expect(new Set(snapshot.code.tokenColors).size).toBeGreaterThan(1)
 
