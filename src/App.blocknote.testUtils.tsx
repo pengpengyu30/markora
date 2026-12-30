@@ -9,6 +9,9 @@ vi.mock("@blocknote/core", () => ({
 	createFileBlockSpec: vi.fn(() => ({
 		implementation: { toExternalHTML: () => null },
 	})),
+	createImageBlockSpec: vi.fn(() => ({
+		implementation: { render: vi.fn() },
+	})),
 	fileParse: vi.fn(() => undefined),
 	BlockNoteSchema: { create: () => ({ extend: () => ({}) }) },
 	createCodeBlockSpec: vi.fn(() => ({ implementation: { render: vi.fn() } })),
@@ -24,6 +27,10 @@ vi.mock("@blocknote/code-block", () => ({ codeBlockOptions: {} }));
 
 vi.mock("@blocknote/core/extensions", () => ({
 	filterSuggestionItems: vi.fn(() => []),
+}));
+
+vi.mock("./components/WikilinkEditController", () => ({
+	WikilinkEditController: () => null,
 }));
 
 vi.mock("@blocknote/react", () => {

@@ -210,6 +210,22 @@ describe('filterEntries', () => {
     expect(result.map((entry) => entry.title)).toEqual(['Team Project'])
   })
 
+  it('lists the folders of a vault server, whose notes have paths inside the vault', () => {
+    const entries = [
+      makeEntry({ path: 'root-note.md', title: 'Root Note' }),
+      makeEntry({ path: 'projects/plan.md', title: 'Plan' }),
+      makeEntry({ path: 'projects/2026/launch.md', title: 'Launch' }),
+      makeEntry({ path: 'archive/projects/old.md', title: 'Old' }),
+      makeEntry({ path: 'views/active.yml', filename: 'active.yml', title: 'Active', fileKind: 'text' }),
+    ]
+    const titles = (path: string) =>
+      filterEntries(entries, { kind: 'folder', path, rootPath: '/Users/mock/vault' }).map((entry) => entry.title)
+
+    expect(titles('projects')).toEqual(['Plan', 'Launch'])
+    expect(titles('')).toEqual(['Root Note'])
+    expect(titles('views')).toEqual([])
+  })
+
   it('keeps folder browsing independent from All Notes file visibility', () => {
     const entries = [
       makeEntry({ path: '/vault/assets/spec.PDF', filename: 'spec.PDF', title: 'Spec', fileKind: 'binary' }),
@@ -336,6 +352,18 @@ describe('buildRelationshipGroups', () => {
     const groups = buildRelationshipGroups(staleEntity, [staleEntity, backlink])
 
     expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([backlink])
+  })
+
+  it.each([
+    { title: 'Plan', link: 'Plan#Next steps' },
+    { title: 'C# Notes', link: 'C# Notes' },
+  ])('counts $link as a backlink to $title', ({ title, link }) => {
+    const target = makeEntry({ path: '/vault/target.md', filename: 'target.md', title })
+    const index = makeEntry({ path: '/vault/index.md', filename: 'index.md', title: 'Index', outgoingLinks: [link] })
+
+    const groups = buildRelationshipGroups(target, [target, index])
+
+    expect(groups.find((group) => group.label === 'Backlinks')?.entries).toEqual([index])
   })
 
   it('allows the same note to appear in multiple relationship groups', () => {

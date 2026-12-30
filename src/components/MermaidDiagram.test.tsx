@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { RUNTIME_STYLE_NONCE } from '../lib/runtimeStyleNonce'
 import { MermaidDiagram } from './MermaidDiagram'
@@ -19,14 +19,45 @@ const REPORTED_GANTT_DIAGRAM = [
 
 const mermaidMock = vi.hoisted(() => ({
   initialize: vi.fn(),
+  registerLayoutLoaders: vi.fn(),
   render: vi.fn(),
 }))
+const treeLayoutsMock = vi.hoisted(() => [{ name: 'tidy-tree', loader: async () => ({}) }])
 
 vi.mock('mermaid', () => ({
   default: mermaidMock,
 }))
+vi.mock('@mermaid-js/layout-tidy-tree', () => ({
+  default: treeLayoutsMock,
+}))
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+
+function appendSvgChild(parent: Element, tagName: string, className?: string): Element {
+  const child = parent.appendChild(document.createElementNS(SVG_NAMESPACE, tagName))
+  if (className) child.setAttribute('class', className)
+  return child
+}
+
+// Builds Mermaid's mindmap node markup: each node keeps its label in g.label > text > tspan.
+function renderedMindmap(nodes: Array<{ section: string, label: string }>): { svg: string } {
+  const root = document.createElementNS(SVG_NAMESPACE, 'svg')
+  root.setAttribute('aria-label', 'Rendered Mermaid')
+  root.setAttribute('aria-roledescription', 'mindmap')
+  nodes.forEach(({ section, label }) => {
+    const node = appendSvgChild(root, 'g', `node mindmap-node ${section}`)
+    const text = appendSvgChild(appendSvgChild(node, 'g', 'label'), 'text')
+    appendSvgChild(text, 'tspan').textContent = label
+  })
+  return { svg: new XMLSerializer().serializeToString(root) }
+}
 
 describe('MermaidDiagram', () => {
+  afterEach(() => {
+    cleanup()
+    document.documentElement.removeAttribute('data-theme')
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     mermaidMock.render.mockResolvedValue({
@@ -55,6 +86,39 @@ describe('MermaidDiagram', () => {
       suppressErrorRendering: true,
       theme: 'default',
     }))
+    expect(mermaidMock.registerLayoutLoaders).toHaveBeenCalledWith(treeLayoutsMock)
+  })
+
+  it('renders with the Mermaid dark theme while Tolaria is in dark mode', async () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
+    render(
+      <MermaidDiagram
+        diagram={'flowchart LR\nA --> B'}
+        source={'```mermaid\nflowchart LR\nA --> B\n```'}
+      />,
+    )
+
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(1))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+  })
+
+  it('renders again with the matching Mermaid theme when the Tolaria theme changes', async () => {
+    render(
+      <MermaidDiagram
+        diagram={'flowchart LR\nA --> B'}
+        source={'```mermaid\nflowchart LR\nA --> B\n```'}
+      />,
+    )
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(1))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'default' }))
+
+    act(() => document.documentElement.setAttribute('data-theme', 'dark'))
+
+    await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(2))
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+    // The light SVG stays on screen during the dark render, so the two renders need distinct element ids.
+    const [[firstRenderId], [secondRenderId]] = mermaidMock.render.mock.calls
+    expect(secondRenderId).not.toBe(firstRenderId)
   })
 
   it('opens the rendered SVG in a lightbox', async () => {
@@ -101,7 +165,7 @@ describe('MermaidDiagram', () => {
   it('keeps rendered SVG pointer events inside the Mermaid block', async () => {
     const onBlockPointer = vi.fn()
     render(
-      <div onClick={onBlockPointer} onMouseDown={onBlockPointer}>
+      <div role="toolbar" onClick={onBlockPointer} onKeyDown={onBlockPointer} onMouseDown={onBlockPointer}>
         <MermaidDiagram
           diagram={'flowchart LR\nA --> B'}
           source={'```mermaid\nflowchart LR\nA --> B\n```'}
@@ -200,6 +264,73 @@ describe('MermaidDiagram', () => {
     expect(label).toHaveAttribute('text-anchor', 'middle')
     expect(screen.getByText('DB Type')).toHaveAttribute('text-anchor', 'middle')
     expect(screen.getByText('rows')).toHaveAttribute('text-anchor', 'middle')
+  })
+
+  it('keeps mindmap branch labels where Mermaid placed them inside their node', async () => {
+    mermaidMock.render.mockResolvedValueOnce(renderedMindmap([
+      { section: 'section-root section--1', label: 'Systems Thinking' },
+      { section: 'section-0', label: 'Look Below the Event' },
+    ]))
+
+    render(
+      <MermaidDiagram
+        diagram={'mindmap\n  root((Systems Thinking))\n    Look Below the Event'}
+        source={'```mermaid\nmindmap\n  root((Systems Thinking))\n    Look Below the Event\n```'}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mermaid-diagram-viewport')).toHaveTextContent('Look Below the Event')
+    })
+
+    expect(screen.getByText('Systems Thinking')).toHaveAttribute('text-anchor', 'middle')
+    expect(screen.getByText('Look Below the Event')).not.toHaveAttribute('text-anchor')
+    expect(screen.getByText('Look Below the Event').closest('text')).not.toHaveAttribute('text-anchor')
+  })
+
+  it('lays mindmaps out as a tree with branches left and right of the root', async () => {
+    render(
+      <MermaidDiagram
+        diagram={'mindmap\n  root((Systems Thinking))\n    Slack'}
+        source={'```mermaid\nmindmap\n  root((Systems Thinking))\n    Slack\n```'}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mermaid-diagram-viewport').querySelector('svg')).not.toBeNull()
+    })
+
+    expect(mermaidMock.render).toHaveBeenCalledWith(
+      expect.stringMatching(/^tolaria-mermaid-/),
+      '%%{init: {"layout": "tidy-tree"}}%%\nmindmap\n  root((Systems Thinking))\n    Slack',
+      expect.any(Element),
+    )
+  })
+
+  it('keeps the current mindmap rendering in the web build', async () => {
+    vi.stubEnv('VITE_TOLARIA_WEB_BUILD', 'true')
+    mermaidMock.render.mockResolvedValueOnce(renderedMindmap([{ section: 'section-0', label: 'Slack' }]))
+
+    try {
+      render(
+        <MermaidDiagram
+          diagram={'mindmap\n  root((Systems Thinking))\n    Slack'}
+          source={'```mermaid\nmindmap\n  root((Systems Thinking))\n    Slack\n```'}
+        />,
+      )
+
+      await waitFor(() => {
+        expect(screen.getByTestId('mermaid-diagram-viewport')).toHaveTextContent('Slack')
+      })
+      expect(mermaidMock.render).toHaveBeenCalledWith(
+        expect.stringMatching(/^tolaria-mermaid-/),
+        'mindmap\n  root((Systems Thinking))\n    Slack',
+        expect.any(Element),
+      )
+      expect(screen.getByText('Slack')).toHaveAttribute('text-anchor', 'middle')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('renders Gantt diagrams with a measurable offscreen host', async () => {

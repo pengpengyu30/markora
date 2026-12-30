@@ -3,7 +3,6 @@ import { useCallback, useRef } from 'react'
 import type { NotePdfExportSource } from '../utils/notePdfExport'
 import { isWindows } from '../utils/platform'
 import { isWebBuild } from '../utils/webBuild'
-import { useBuildNumber } from './useBuildNumber'
 import type { useLayoutPanels } from './useLayoutPanels'
 import {
   applyMainWindowSizeConstraints,
@@ -11,6 +10,7 @@ import {
   useMainWindowSizeConstraints,
 } from './useMainWindowSizeConstraints'
 import { usePhoneLayout } from './usePhoneLayout'
+import { useSharedNotesReader, useSharedNotesView } from './useSharedNotesView'
 import { useTabletSidebar } from './useTabletSidebar'
 import { useViewMode, type ViewMode } from './useViewMode'
 import { transitionWorkspacePanes } from './transitionWorkspacePanes'
@@ -38,7 +38,6 @@ interface AppWindowActionRefs {
 }
 
 interface AppWindowControls {
-  buildNumber: string | undefined
   diffToggleRef: MutableRefObject<() => void>
   findInNoteRef: MutableRefObject<FindInNoteHandler | null>
   handleCollapseSidebar: () => void
@@ -49,6 +48,7 @@ interface AppWindowControls {
   rawToggleRef: MutableRefObject<() => void>
   sidebarVisible: boolean
   tableOfContentsToggleRef: MutableRefObject<() => void>
+  uncoverNoteList: () => void
   zoom: ReturnType<typeof useZoom>
 }
 
@@ -77,44 +77,38 @@ function useMainWindowConstraintUpdater(
       sidebarVisible: nextSidebarVisible,
       noteListVisible: nextNoteListVisible,
       inspectorCollapsed: nextInspectorCollapsed,
-      sidebarWidth: layout.sidebarWidth,
-      noteListWidth: layout.noteListWidth,
-      inspectorWidth: layout.inspectorWidth,
     })
 
     void applyMainWindowSizeConstraints(minWidth, { growToFit: !isWindows() })
       .catch((err: unknown) => { console.warn('[window] Size constraints failed:', err); })
-  }, [
-    layout.inspectorCollapsed,
-    layout.inspectorWidth,
-    layout.noteListWidth,
-    layout.sidebarWidth,
-    windowMode,
-  ])
+  }, [layout.inspectorCollapsed, windowMode])
 }
 
 function useWindowViewMode(windowMode: boolean, updateMainWindowConstraints: WindowConstraintUpdater) {
-  const viewMode = useViewMode(windowMode ? 'editor-only' : undefined)
-  const { setViewMode, noteListVisible } = viewMode
+  const vaultViewMode = useViewMode(windowMode ? 'editor-only' : undefined)
+  const viewMode = useSharedNotesView() ?? vaultViewMode
+  const { setViewMode, noteListVisible, sidebarVisible: fullLayout } = viewMode
   // Tablets show the note list and the note, with the sidebar collapsed (TOL-194).
-  const { collapse: collapseTabletSidebar, followViewMode, sidebarVisible } = useTabletSidebar({
+  const { collapse: collapseTabletSidebar, followViewMode, sidebarVisible, uncoverNoteList } = useTabletSidebar({
     enabled: !windowMode && isWebBuild(),
     sidebarVisible: viewMode.sidebarVisible,
   })
 
   const handleSetViewMode = useCallback((mode: ViewMode) => {
+    // A tablet only puts its sidebar away: the desktop shares the vault's view mode.
+    if (mode === 'editor-list' && fullLayout && collapseTabletSidebar()) return
     transitionWorkspacePanes('left', () => {
       setViewMode(mode)
       followViewMode(mode)
       updateMainWindowConstraints(mode === 'all', mode !== 'editor-only')
     })
-  }, [followViewMode, setViewMode, updateMainWindowConstraints])
+  }, [collapseTabletSidebar, followViewMode, fullLayout, setViewMode, updateMainWindowConstraints])
 
   const handleCollapseSidebar = useCallback(() => {
-    if (!collapseTabletSidebar()) handleSetViewMode('editor-list')
-  }, [collapseTabletSidebar, handleSetViewMode])
+    handleSetViewMode('editor-list')
+  }, [handleSetViewMode])
 
-  return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible }
+  return { handleCollapseSidebar, handleSetViewMode, noteListVisible, sidebarVisible, uncoverNoteList }
 }
 
 function useInspectorToggler(setInspectorCollapsed: ReturnType<typeof useLayoutPanels>['setInspectorCollapsed']) {
@@ -136,9 +130,6 @@ function useWindowSizeConstraints(
     sidebarVisible,
     noteListVisible,
     inspectorCollapsed: layout.inspectorCollapsed,
-    sidebarWidth: layout.sidebarWidth,
-    noteListWidth: layout.noteListWidth,
-    inspectorWidth: layout.inspectorWidth,
   })
 }
 
@@ -155,22 +146,23 @@ export function useAppWindowControls({
   } = useAppWindowActionRefs()
 
   const zoom = useZoom()
-  const buildNumber = useBuildNumber()
   const updateMainWindowConstraints = useMainWindowConstraintUpdater(layout, windowMode)
   const {
     handleCollapseSidebar,
     handleSetViewMode,
     noteListVisible,
     sidebarVisible,
+    uncoverNoteList,
   } = useWindowViewMode(windowMode, updateMainWindowConstraints)
-  const phoneNavigationEnabled = usePhoneLayout(!windowMode && isWebBuild())
+  // Single shared notes come without a vault to navigate (TOL-637).
+  const wholeVault = useSharedNotesReader() === null
+  const phoneNavigationEnabled = usePhoneLayout(!windowMode && isWebBuild() && wholeVault)
 
   const handleToggleInspector = useInspectorToggler(layout.setInspectorCollapsed)
 
   useWindowSizeConstraints(windowMode, layout, sidebarVisible, noteListVisible)
 
   return {
-    buildNumber,
     diffToggleRef,
     findInNoteRef,
     handleCollapseSidebar,
@@ -181,6 +173,7 @@ export function useAppWindowControls({
     rawToggleRef,
     sidebarVisible: sidebarVisible || phoneNavigationEnabled,
     tableOfContentsToggleRef,
+    uncoverNoteList,
     zoom,
   }
 }

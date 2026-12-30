@@ -250,18 +250,15 @@ describe("App.navigation", () => {
 		expect(window.__laputaTest?.activeTabPath).toBe("/vault/gamma.md");
 	}, 10_000);
 
-	it("renders status bar", async () => {
+	it("renders the floating buttons at the bottom of the sidebar", async () => {
 		render(<App />);
-		// StatusBar should be present
 		await waitFor(() => {
 			expect(screen.getByText("All Notes")).toBeInTheDocument();
 		});
-		// The status bar element should exist in the DOM
-		const appShell = document.querySelector(".app-shell");
-		expect(appShell).toBeInTheDocument();
+		expect(screen.getByTestId("sidebar-utilities")).toBeInTheDocument();
 	});
 
-	it("switches vaults from the bottom bar after onboarding is ready", async () => {
+	it("switches vaults from the sidebar after onboarding is ready", async () => {
 		let resolveSwitchedVaultScan: ((value: typeof mockEntries) => void) | null =
 			null;
 		const switchedVaultScan = new Promise<typeof mockEntries>((resolve) => {
@@ -403,6 +400,8 @@ describe("App.navigation", () => {
 	});
 
 	it("updates the main-window size constraints when the view mode changes", async () => {
+		// TOL-601: the floor uses each pane's minimum, not its saved width, so the
+		// window can be resized between that floor and full screen on smaller screens.
 		const { invoke } = (await import("@tauri-apps/api/core")) as {
 			invoke: ReturnType<typeof vi.fn>;
 		};
@@ -428,7 +427,7 @@ describe("App.navigation", () => {
 		fireEvent.keyDown(window, { key: "3", metaKey: true });
 		await waitFor(() => {
 			expect(invoke).toHaveBeenCalledWith("update_current_window_min_size", {
-				minWidth: 1030,
+				minWidth: 920,
 				minHeight: 400,
 				growToFit: true,
 			});

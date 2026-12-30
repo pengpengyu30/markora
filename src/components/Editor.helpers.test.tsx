@@ -67,6 +67,7 @@ vi.mock('@blocknote/core', () => ({
   createAudioBlockConfig: vi.fn(() => ({})),
   createFileBlockConfig: vi.fn(() => ({})),
   createFileBlockSpec: vi.fn(() => ({ implementation: { toExternalHTML: () => null } })),
+  createImageBlockSpec: vi.fn(() => ({ implementation: { render: vi.fn() } })),
   fileParse: vi.fn(() => undefined),
   createCodeBlockSpec: vi.fn(() => ({ implementation: { render: vi.fn() } })),
   createExtension: (factory: unknown) => () => factory,
@@ -184,6 +185,10 @@ vi.mock('@blocknote/mantine', () => ({
 }))
 
 vi.mock('@blocknote/mantine/style.css', () => ({}))
+
+vi.mock('./WikilinkEditController', () => ({
+  WikilinkEditController: () => null,
+}))
 
 vi.mock('./tolariaEditorFormatting', () => ({
   TolariaFormattingToolbar: ({ children }: PropsWithChildren) => <>{children}</>,

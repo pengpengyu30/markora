@@ -1,11 +1,14 @@
 import git, { type WalkerEntry } from "isomorphic-git";
+import { isExecutableMode, sameTrackedFileMode } from "./gitExecutableModes";
 import { type GitStatusEntry, walkGitStatus } from "./gitStatusWalk";
 import type { GitVaultContext } from "./gitVault";
 
 const smallBatchLimit = 16;
+const scanConcurrency = 8;
 type Scan = {
 	context: GitVaultContext;
 	files: string[];
+	executable: Set<string>;
 	fallback: boolean;
 	clean: boolean;
 	read: (filepath: string) => Promise<Uint8Array>;
@@ -24,6 +27,7 @@ async function scanFilesystemPaths(
 	const scan: Scan = {
 		context,
 		files: [],
+		executable: new Set(),
 		fallback: false,
 		clean: true,
 		read: async (filepath) => fs.readFile(`${context.dir}/${filepath}`),
@@ -40,6 +44,7 @@ async function usesAutocrlf(context: GitVaultContext) {
 async function collectChangedPaths(context: GitVaultContext, scan: Scan) {
 	await walkGitStatus(context, {
 		refresh: hasReliableSubsecondCtime(context),
+		concurrency: hasReliableSubsecondCtime(context) ? scanConcurrency : 1,
 		stopIf: () => scan.fallback,
 		visit: async (entry) => {
 			await inspectEntry(scan, entry);
@@ -71,8 +76,13 @@ async function inspectWorktree(
 		scan.fallback = await incompatibleDirectory(stage);
 		return;
 	}
+	if (
+		isExecutableMode(await stage?.mode()) ||
+		isExecutableMode(await head?.mode())
+	)
+		scan.executable.add(filepath);
 	recordChange(scan, filepath, await blobDiffers(scan, entry));
-	scan.clean &&= await matchesHead(head, stage);
+	if (!(await matchesHead(head, stage))) scan.clean = false;
 }
 
 async function incompatibleDirectory(stage: WalkerEntry | null) {
@@ -109,7 +119,10 @@ async function blobDiffers(
 	const oid = hasReliableSubsecondCtime(scan.context)
 		? await worktree.oid()
 		: await readWorkingTreeOid(scan, filepath);
-	return oid !== (await stage.oid()) || mode !== (await stage.mode());
+	return (
+		oid !== (await stage.oid()) ||
+		!sameTrackedFileMode(mode, await stage.mode())
+	);
 }
 
 function hasReliableSubsecondCtime(context: GitVaultContext) {

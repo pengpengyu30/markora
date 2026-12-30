@@ -39,9 +39,12 @@ fn test_settings_json_roundtrip() {
         theme_mode: Some("dark".to_string()),
         ui_language: Some("zh-Hans".to_string()),
         date_display_format: Some("iso".to_string()),
+        first_day_of_week: Some("monday".to_string()),
         always_show_scrollbars: Some(true),
         editor_font_family: Some("Georgia".to_string()),
         editor_font_size: Some(18),
+        code_block_font_family: Some("Liberation Mono".to_string()),
+        code_block_font_size: Some(14),
         editor_tab_indent_width: Some(2),
         note_width_mode: Some("wide".to_string()),
         sidebar_type_pluralization_enabled: Some(false),
@@ -56,6 +59,8 @@ fn test_settings_json_roundtrip() {
         all_notes_show_pdfs: Some(true),
         all_notes_show_images: Some(true),
         all_notes_show_unsupported: Some(false),
+        mcp_allowed_roots: Some(vec!["/Users/luca/Vaults".to_string()]),
+        export_folder: Some("/Users/luca/Export Test".to_string()),
     };
     let json = serde_json::to_string(&settings).unwrap();
     let parsed: Settings = serde_json::from_str(&json).unwrap();
@@ -111,6 +116,28 @@ fn test_editor_font_settings_drop_blank_long_and_out_of_range_values() {
     });
     assert_eq!(long.editor_font_family.map(|font| font.len()), Some(100));
     assert_eq!(long.editor_font_size, None);
+}
+
+#[test]
+fn test_code_block_typography_survives_restart_and_rejects_invalid_values() {
+    let loaded = save_and_reload(Settings {
+        code_block_font_family: Some("  Liberation Mono  ".to_string()),
+        code_block_font_size: Some(14),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.code_block_font_family.as_deref(),
+        Some("Liberation Mono")
+    );
+    assert_eq!(loaded.code_block_font_size, Some(14));
+
+    let invalid = save_and_reload(Settings {
+        code_block_font_family: Some("   ".to_string()),
+        code_block_font_size: Some(99),
+        ..Default::default()
+    });
+    assert_eq!(invalid.code_block_font_family, None);
+    assert_eq!(invalid.code_block_font_size, None);
 }
 
 #[test]
@@ -244,6 +271,56 @@ fn test_save_trims_whitespace() {
     assert_eq!(loaded.date_display_format.as_deref(), Some("iso"));
     assert_eq!(loaded.note_width_mode.as_deref(), Some("wide"));
     assert_eq!(loaded.default_ai_agent.as_deref(), Some("codex"));
+}
+
+#[test]
+fn test_mcp_allowed_roots_survive_restart_and_drop_blank_relative_and_duplicate_paths() {
+    let loaded = save_and_reload(Settings {
+        mcp_allowed_roots: Some(vec![
+            " /Users/luca/Vaults ".to_string(),
+            "".to_string(),
+            "relative/folder".to_string(),
+            "/Users/luca/Vaults".to_string(),
+            "~/Notes".to_string(),
+        ]),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.mcp_allowed_roots,
+        Some(vec![
+            "/Users/luca/Vaults".to_string(),
+            "~/Notes".to_string()
+        ])
+    );
+
+    let blank = save_and_reload(Settings {
+        mcp_allowed_roots: Some(vec!["  ".to_string()]),
+        ..Default::default()
+    });
+    assert!(blank.mcp_allowed_roots.is_none());
+}
+
+#[test]
+fn test_export_folder_survives_restart_trimmed_and_drops_blank_or_relative_paths() {
+    let loaded = save_and_reload(Settings {
+        export_folder: Some(" /Users/luca/Export Test ".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(
+        loaded.export_folder.as_deref(),
+        Some("/Users/luca/Export Test")
+    );
+
+    for rejected in ["  ", "relative/folder"] {
+        let loaded = save_and_reload(Settings {
+            export_folder: Some(rejected.to_string()),
+            ..Default::default()
+        });
+        assert!(
+            loaded.export_folder.is_none(),
+            "{rejected:?} should be dropped"
+        );
+    }
 }
 
 #[test]
@@ -381,6 +458,21 @@ fn test_invalid_date_display_format_is_filtered() {
         ..Default::default()
     });
     assert!(loaded.date_display_format.is_none());
+}
+
+#[test]
+fn test_first_day_of_week_is_persisted_and_invalid_values_are_filtered() {
+    let loaded = save_and_reload(Settings {
+        first_day_of_week: Some("monday".to_string()),
+        ..Default::default()
+    });
+    assert_eq!(loaded.first_day_of_week.as_deref(), Some("monday"));
+
+    let loaded = save_and_reload(Settings {
+        first_day_of_week: Some("tuesday".to_string()),
+        ..Default::default()
+    });
+    assert!(loaded.first_day_of_week.is_none());
 }
 
 #[test]

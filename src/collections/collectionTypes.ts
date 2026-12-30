@@ -36,6 +36,8 @@ export interface KanbanCollectionPresentationConfig {
 	collapsedColumns: string[];
 	/** Column values left off the board; listed under "Hidden columns". */
 	hiddenColumns: string[];
+	/** Retain previously ordered stages when they have no notes. */
+	showEmptyColumns: boolean;
 }
 
 /** The calendar-only settings a list keeps, even while it shows another layout. */
@@ -47,6 +49,7 @@ export interface CalendarSettings {
 	view: CalendarViewMode;
 	showWeekends: boolean;
 	showIcons: boolean;
+	showWeekNumbers?: boolean;
 }
 
 export interface CalendarCollectionPresentationConfig extends CalendarSettings {

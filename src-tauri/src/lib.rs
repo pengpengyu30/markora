@@ -31,6 +31,7 @@ mod macos_fullscreen_escape;
 pub mod mcp;
 #[cfg(desktop)]
 pub mod menu;
+mod note_export;
 pub mod opencode_cli;
 mod opencode_config;
 mod opencode_discovery;
@@ -136,7 +137,6 @@ fn setup_desktop_plugins(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
     setup_deep_link_runtime_registration(app)?;
     install_desktop_runtime_plugins(app)?;
     setup_native_desktop_menu(app)?;
-    setup_custom_window_chrome(app)?;
     window_state::restore_main_window_state(app);
     show_debug_main_window(app);
     Ok(())
@@ -176,21 +176,6 @@ fn show_debug_main_window(_app: &mut tauri::App) {}
 
 fn should_use_native_desktop_menu(target_os: &str) -> bool {
     target_os == "macos"
-}
-
-#[cfg(all(desktop, any(target_os = "linux", target_os = "windows")))]
-fn setup_custom_window_chrome(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri::Manager;
-
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_decorations(false);
-    }
-    Ok(())
-}
-
-#[cfg(not(all(desktop, any(target_os = "linux", target_os = "windows"))))]
-fn setup_custom_window_chrome(_app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    Ok(())
 }
 
 #[cfg(any(test, all(desktop, target_os = "macos")))]
@@ -305,6 +290,8 @@ macro_rules! app_invoke_handler {
             commands::git_pull,
             commands::git_push,
             commands::git_remote_status,
+            #[cfg(desktop)]
+            git::vault_host::vault_git_host,
             commands::git_file_url,
             commands::git_provider_status,
             commands::test_git_provider,
@@ -337,6 +324,7 @@ macro_rules! app_invoke_handler {
             commands::reveal_path_in_file_manager,
             commands::sync_note_title,
             commands::save_image,
+            commands::save_image_bytes,
             commands::copy_image_to_vault,
             commands::rename_attachment,
             commands::download_remote_image_to_vault,
@@ -379,6 +367,7 @@ macro_rules! app_invoke_handler {
             commands::copy_rich_content_to_clipboard,
             commands::read_text_from_clipboard,
             commands::sync_mcp_bridge_vault,
+            commands::get_mcp_bridge_token,
             commands::get_process_memory_snapshot,
             commands::repair_vault,
             commands::reinit_telemetry,
@@ -386,6 +375,7 @@ macro_rules! app_invoke_handler {
             commands::print_current_webview,
             commands::can_export_current_webview_pdf,
             commands::export_current_webview_pdf,
+            commands::export_note_document,
             commands::resolve_sheet_external_formula_inputs,
             commands::list_views,
             commands::list_base_views,

@@ -9,11 +9,17 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
+import { useDocumentThemeMode } from '../hooks/useDocumentThemeMode'
 import { translate } from '../lib/i18n'
+import type { ResolvedThemeMode } from '../lib/themeMode'
 import { trackEvent } from '../lib/telemetry'
+import { isWebBuild } from '../utils/webBuild'
 import { SafeSvgDiv } from './SafeMarkup'
+import { prepareMermaidSourceForRender } from './mermaidRenderSource'
 
 type MermaidApi = typeof import('mermaid')['default']
+type MermaidLayoutLoaders = typeof import('@mermaid-js/layout-tidy-tree')['default']
+type MermaidTheme = 'default' | 'dark'
 
 interface MermaidDiagramProps {
   diagram: string
@@ -33,12 +39,10 @@ interface RenderState {
   error: boolean
 }
 
-let initialized = false
+let layoutsRegistered = false
+let configuredTheme: MermaidTheme | null = null
 let renderQueue = Promise.resolve()
-
-const TIMELINE_HEADER_PATTERN = /^\s*timeline(?:\s+(?:LR|TD))?\b/iu
-const TIMELINE_PERIOD_DELIMITER_PATTERN = /^(\s*)(.*?)(:\s+.*)$/u
-const TIMELINE_NON_PERIOD_LINE_PATTERN = /^\s*(?:$|%%|#|title\b|section\b|accTitle\s*:|accDescr\s*:|accDescr\s*\{|\})/iu
+let renderPass = 0
 
 const MERMAID_RENDER_HOST_STYLE = [
   'position:absolute',
@@ -55,48 +59,32 @@ function renderIdFromReactId(reactId: string): string {
   return `tolaria-mermaid-${safeId || 'diagram'}`
 }
 
-function initializeMermaid(mermaid: MermaidApi) {
-  if (initialized) return
+// Mermaid's default theme draws dark lines and arrowheads, which vanish on the dark editor surface.
+function mermaidThemeForMode(themeMode: ResolvedThemeMode): MermaidTheme {
+  return themeMode === 'dark' ? 'dark' : 'default'
+}
+
+function registerMermaidLayouts(mermaid: MermaidApi, treeLayouts: MermaidLayoutLoaders) {
+  if (layoutsRegistered) return
+
+  mermaid.registerLayoutLoaders(treeLayouts)
+  layoutsRegistered = true
+}
+
+function configureMermaid(mermaid: MermaidApi, theme: MermaidTheme) {
+  if (configuredTheme === theme) return
 
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
     htmlLabels: false,
-    theme: 'default',
+    theme,
     suppressErrorRendering: true,
     themeVariables: {
       fontFamily: 'ui-sans-serif, system-ui, sans-serif',
     },
   })
-  initialized = true
-}
-
-function isTimelineDiagram(diagram: string): boolean {
-  const firstStatement = diagram
-    .split(/\r?\n/u)
-    .map(line => line.trim())
-    .find(line => line.length > 0 && !line.startsWith('%%'))
-
-  return typeof firstStatement === 'string' && TIMELINE_HEADER_PATTERN.test(firstStatement)
-}
-
-function encodeTimelinePeriodLabelColons(line: string): string {
-  if (TIMELINE_NON_PERIOD_LINE_PATTERN.test(line)) return line
-
-  const match = TIMELINE_PERIOD_DELIMITER_PATTERN.exec(line)
-  if (!match) return line
-
-  const [, indent, periodLabel, rest] = match
-  if (!periodLabel.trim().includes(':')) return line
-
-  // Mermaid timeline uses ":" as a field separator, so clock labels need entity colons for rendering.
-  return `${indent}${periodLabel.replaceAll(':', '&#58;')}${rest}`
-}
-
-function normalizeTimelinePeriodLabelsForRender(diagram: string): string {
-  if (!isTimelineDiagram(diagram)) return diagram
-
-  return diagram.split('\n').map(encodeTimelinePeriodLabelColons).join('\n')
+  configuredTheme = theme
 }
 
 function appendMermaidRenderHost(): HTMLDivElement {
@@ -118,11 +106,22 @@ function hasSvgParseError(document: Document): boolean {
   return document.getElementsByTagName('parsererror').length > 0
 }
 
+// The web app keeps its current mindmap rendering until it gets its own change.
+function desktopMindmapLayoutEnabled(): boolean {
+  return !isWebBuild()
+}
+
+// Mindmap branch labels are already placed inside their node; re-anchoring them shifts them out of it.
+function isPlacedMindmapBranchLabel(label: Element): boolean {
+  return desktopMindmapLayoutEnabled() && label.closest('.mindmap-node:not(.section-root)') !== null
+}
+
 function centerMermaidNodeLabels(svg: string): string {
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
   if (hasSvgParseError(parsed)) return svg
 
-  parsed.querySelectorAll('.node .label text, .node text').forEach((label) => {
+  parsed.querySelectorAll('.node text').forEach((label) => {
+    if (isPlacedMindmapBranchLabel(label)) return
     label.setAttribute('text-anchor', 'middle')
     label.querySelectorAll('tspan').forEach((row) => {
       row.setAttribute('text-anchor', 'middle')
@@ -135,19 +134,30 @@ function centerMermaidNodeLabels(svg: string): string {
 async function renderMermaidDiagram({
   diagram,
   renderId,
+  theme,
 }: {
   diagram: string
   renderId: string
+  theme: MermaidTheme
 }): Promise<string> {
   const render = async () => {
-    const mermaid = (await import('mermaid')).default
-    initializeMermaid(mermaid)
+    const [{ default: mermaid }, { default: treeLayouts }] = await Promise.all([
+      import('mermaid'),
+      import('@mermaid-js/layout-tidy-tree'),
+    ])
+    registerMermaidLayouts(mermaid, treeLayouts)
+    configureMermaid(mermaid, theme)
     const renderHost = appendMermaidRenderHost()
+    // The previous SVG can stay on screen during a re-render, so each pass needs its own element id.
+    renderPass += 1
+    const passId = `${renderId}-${renderPass}`
     try {
-      const result = await mermaid.render(renderId, normalizeTimelinePeriodLabelsForRender(diagram), renderHost)
+      const result = await mermaid.render(passId, prepareMermaidSourceForRender(diagram, {
+        mindmapTreeLayout: desktopMindmapLayoutEnabled(),
+      }), renderHost)
       return centerMermaidNodeLabels(result.svg)
     } finally {
-      removeMermaidRenderArtifacts(renderId, renderHost)
+      removeMermaidRenderArtifacts(passId, renderHost)
     }
   }
   const nextRender = renderQueue.then(render, render)
@@ -246,13 +256,14 @@ function MermaidSourceFallback({ source }: { source: string }) {
 export function MermaidDiagram({ diagram, source }: MermaidDiagramProps) {
   const reactId = useId()
   const renderId = useMemo(() => renderIdFromReactId(reactId), [reactId])
+  const theme = mermaidThemeForMode(useDocumentThemeMode())
   const [state, setState] = useState<RenderState>({ diagram: '', svg: '', error: false })
 
   useEffect(() => {
     let active = true
     if (!diagram.trim()) return () => { active = false }
 
-    renderMermaidDiagram({ diagram, renderId })
+    renderMermaidDiagram({ diagram, renderId, theme })
       .then((svg) => {
         if (active) setState({ diagram, svg, error: false })
       })
@@ -261,7 +272,7 @@ export function MermaidDiagram({ diagram, source }: MermaidDiagramProps) {
       })
 
     return () => { active = false }
-  }, [diagram, renderId])
+  }, [diagram, renderId, theme])
 
   const currentState = state.diagram === diagram ? state : { diagram, svg: '', error: false }
   if (!diagram.trim() || currentState.error) {

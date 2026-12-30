@@ -46,7 +46,7 @@ describe('the web AI model settings', () => {
     expect(screen.getByTestId('account-ai-feedback')).toHaveTextContent('Key saved on your account.')
     expect(fetch).toHaveBeenLastCalledWith('/api/ai/model', expect.objectContaining({
       method: 'PUT',
-      body: JSON.stringify({ provider: 'anthropic', modelId: 'claude-3-5-sonnet-latest', apiKey: 'sk-test-0001' }),
+      body: JSON.stringify({ provider: 'anthropic', modelId: 'claude-sonnet-5-6', apiKey: 'sk-test-0001' }),
     }))
     expect(trackEvent).toHaveBeenCalledWith('account_ai_key_saved', { provider: 'anthropic' })
   })
@@ -66,7 +66,7 @@ describe('the web AI model settings', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve })))
     render(<AccountAiModelSettings t={t} />)
 
-    fireEvent.change(screen.getByPlaceholderText('claude-3-5-sonnet-latest'), { target: { value: 'my-model' } })
+    fireEvent.change(screen.getByPlaceholderText('claude-sonnet-5-6'), { target: { value: 'my-model' } })
     await act(async () => answer(Response.json({ model: { provider: 'open_ai', modelId: 'gpt-4.1', keyHint: 'zzzz' } })))
 
     await screen.findByText('OpenAI · gpt-4.1 · key ending in zzzz')
@@ -127,6 +127,7 @@ describe('the web AI model settings', () => {
     expect(screen.queryByTestId('settings-default-ai-agent')).toBeNull()
     expect(screen.queryByTestId('settings-copy-mcp-config')).toBeNull()
     expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByTestId('settings-mcp-allowed-roots')).toBeNull()
   })
 })
 
@@ -146,9 +147,12 @@ describe('the desktop AI settings', () => {
         setDefaultAiTarget={vi.fn()}
         aiModelProviders={[]}
         setAiModelProviders={vi.fn()}
+        mcpAllowedRoots={[]}
+        setMcpAllowedRoots={vi.fn()}
       />,
     )
     await waitFor(() => expect(screen.getByTestId('settings-default-ai-agent')).toBeInTheDocument())
     expect(screen.queryByTestId('account-ai-settings')).toBeNull()
+    expect(screen.getByTestId('settings-mcp-allowed-roots')).toBeInTheDocument()
   })
 })

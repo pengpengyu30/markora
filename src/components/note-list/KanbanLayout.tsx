@@ -9,6 +9,7 @@ import {
 	horizontalListSortingStrategy,
 	SortableContext,
 } from "@dnd-kit/sortable";
+import { CaretDoubleLeft, CaretDoubleRight } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -16,6 +17,8 @@ import type {
 	KanbanLayoutBindings,
 } from "../../collections/layoutRegistry";
 import { type AppLocale, translate } from "../../lib/i18n";
+import { isWebBuild } from "../../utils/webBuild";
+import { Switch } from "../ui/switch";
 import { type KanbanCardContext, KanbanCardFace } from "./KanbanCard";
 import {
 	KanbanColumn,
@@ -24,7 +27,9 @@ import {
 } from "./KanbanColumn";
 import { KanbanHiddenColumns } from "./KanbanHiddenColumns";
 import {
+	allStageColumns,
 	columnId,
+	columnsWithCards,
 	columnTitle,
 	groupEntries,
 	hiddenColumnSummaries,
@@ -144,6 +149,146 @@ function useKanbanColumns({
 	return { grouped, columns, shownColumns };
 }
 
+interface EmptyStageToggleProps {
+	columns: string[];
+	locale: AppLocale;
+	showEmptyColumns: boolean;
+	onChange: (show: boolean, columns: string[]) => void;
+}
+
+function EmptyStageToggle({
+	columns,
+	locale,
+	showEmptyColumns,
+	onChange,
+}: EmptyStageToggleProps) {
+	const label = translate(locale, "layout.showEmptyStages");
+	return (
+		<div className="relative inline-flex shrink-0 self-start items-center gap-2 px-3 py-2 text-xs text-muted-foreground peer-data-[more-left]/board:pl-10 peer-data-[more-right]/board:pl-10 peer-data-[more-right]/board:self-stretch peer-data-[more-left]/board:[&>.earlier]:block peer-data-[more-right]/board:[&>.later]:block">
+			{!isWebBuild() && (
+				<>
+					<CaretDoubleLeft
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="earlier pointer-events-none absolute left-3 hidden text-primary"
+					/>
+					<CaretDoubleRight
+						aria-hidden
+						weight="bold"
+						size={20}
+						className="later pointer-events-none absolute right-14 hidden text-primary"
+					/>
+				</>
+			)}
+			<span>{label}</span>
+			<Switch
+				aria-label={label}
+				data-testid="kanban-show-empty-stages"
+				checked={showEmptyColumns}
+				touchTarget
+				onCheckedChange={(show) => onChange(show, columns)}
+			/>
+		</div>
+	);
+}
+
+interface DisplayedKanbanColumnsInput {
+	columns: string[];
+	grouped: ReturnType<typeof groupEntries>;
+	discoveredColumns: Iterable<string>;
+	columnOrder: string[];
+	hiddenColumns: string[];
+	showEmptyColumns: boolean;
+}
+
+function useDisplayedKanbanColumns({
+	columns,
+	grouped,
+	discoveredColumns,
+	columnOrder,
+	hiddenColumns,
+	showEmptyColumns,
+}: DisplayedKanbanColumnsInput) {
+	const stageOrder = showEmptyColumns
+		? allStageColumns([...columns, ...discoveredColumns], columnOrder)
+		: columns;
+	const displayColumns = showEmptyColumns
+		? stageOrder
+		: columnsWithCards(stageOrder, grouped);
+	return {
+		stageOrder,
+		displayColumns,
+		displayShownColumns: visibleColumns(displayColumns, hiddenColumns),
+	};
+}
+
+interface KanbanBoardDragInput {
+	groupBy: string;
+	columns: string[];
+	pending: ReturnType<typeof usePendingMoves>[0];
+	setPending: ReturnType<typeof usePendingMoves>[1];
+	onMove: KanbanLayoutProps["onMove"];
+	onColumnOrderChange: KanbanLayoutProps["onColumnOrderChange"];
+	grouped: ReturnType<typeof groupEntries>;
+}
+
+function useKanbanBoardDrag({
+	groupBy,
+	columns,
+	pending,
+	setPending,
+	onMove,
+	onColumnOrderChange,
+	grouped,
+}: KanbanBoardDragInput) {
+	const sensors = useKanbanSensors();
+	const drag = useKanbanDrag({
+		groupBy,
+		columns,
+		pending,
+		setPending,
+		onMove,
+		onColumnOrderChange,
+	});
+	return {
+		sensors,
+		drag,
+		activeColumnCount: activeColumnSize(drag.active, grouped),
+		cardTarget: drag.crossColumnDrop ? drag.overGroup : undefined,
+	};
+}
+
+function useKanbanBoardColumns(
+	props: KanbanLayoutProps,
+	pending: ReturnType<typeof usePendingMoves>[0],
+) {
+	const { entries, groupBy, columnOrder, hiddenColumns, showEmptyColumns } =
+		props;
+	const discoveredColumns = useMemo(
+		() => Array.from(groupEntries(props.allEntries, groupBy).keys()),
+		[props.allEntries, groupBy],
+	);
+	const state = useKanbanColumns({
+		entries,
+		groupBy,
+		columnOrder,
+		hiddenColumns,
+		pending,
+	});
+	return {
+		grouped: state.grouped,
+		...useDisplayedKanbanColumns({
+			columns: state.columns,
+			grouped: state.grouped,
+			discoveredColumns,
+			columnOrder,
+			hiddenColumns,
+			showEmptyColumns,
+		}),
+	};
+}
+
 interface KanbanBoardProps {
 	columns: string[];
 	shownColumns: string[];
@@ -157,6 +302,8 @@ interface KanbanBoardProps {
 	cardTarget: string | undefined;
 	collapsedColumns: string[];
 	actions: KanbanColumnActions;
+	showEmptyColumns: boolean;
+	onShowEmptyColumnsChange: (show: boolean, currentColumns: string[]) => void;
 }
 
 function KanbanBoard(props: KanbanBoardProps) {
@@ -180,7 +327,7 @@ function KanbanBoard(props: KanbanBoardProps) {
 	return (
 		<section
 			ref={boardRef}
-			className="kanban-board kanban-scroll flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+			className="kanban-board kanban-scroll peer/board relative flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
 			data-testid="kanban-board"
 			aria-label={translate(locale, "layout.boardLabel", {
 				property: groupBy,
@@ -218,41 +365,30 @@ function KanbanBoard(props: KanbanBoardProps) {
 
 function useKanbanBoardState(props: KanbanLayoutProps) {
 	const { entries, groupBy, locale, selectedNotePath } = props;
-	const {
-		columnOrder,
-		onColumnOrderChange,
-		onMove,
-		collapsedColumns,
-		hiddenColumns,
-	} = props;
+	const { onColumnOrderChange, onMove, collapsedColumns, hiddenColumns } =
+		props;
 	const [pending, setPending] = usePendingMoves(entries, groupBy);
-	const { grouped, columns, shownColumns } = useKanbanColumns({
-		entries,
-		groupBy,
-		columnOrder,
-		hiddenColumns,
-		pending,
-	});
+	const { grouped, stageOrder, displayColumns, displayShownColumns } =
+		useKanbanBoardColumns(props, pending);
 	const columnActions = useColumnActions(props);
-	const sensors = useKanbanSensors();
-	const drag = useKanbanDrag({
+	const { sensors, drag, activeColumnCount, cardTarget } = useKanbanBoardDrag({
 		groupBy,
-		columns,
+		columns: stageOrder,
 		pending,
 		setPending,
 		onMove,
 		onColumnOrderChange,
+		grouped,
 	});
 	const context = useKanbanCardContext(props);
-	const activeColumnCount = activeColumnSize(drag.active, grouped);
-	const cardTarget = drag.crossColumnDrop ? drag.overGroup : undefined;
 	return {
 		drag,
 		sensors,
 		activeColumnCount,
+		stageOrder,
 		board: {
-			columns,
-			shownColumns,
+			columns: displayColumns,
+			shownColumns: displayShownColumns,
 			grouped,
 			hiddenColumns,
 			context,
@@ -263,12 +399,14 @@ function useKanbanBoardState(props: KanbanLayoutProps) {
 			cardTarget,
 			collapsedColumns,
 			actions: columnActions,
+			showEmptyColumns: props.showEmptyColumns,
+			onShowEmptyColumnsChange: props.onShowEmptyColumnsChange,
 		} satisfies KanbanBoardProps,
 	};
 }
 
 export function KanbanLayout(props: KanbanLayoutProps) {
-	const { drag, sensors, activeColumnCount, board } =
+	const { drag, sensors, activeColumnCount, stageOrder, board } =
 		useKanbanBoardState(props);
 
 	return (
@@ -281,6 +419,12 @@ export function KanbanLayout(props: KanbanLayoutProps) {
 			onDragCancel={drag.onDragCancel}
 		>
 			<KanbanBoard {...board} />
+			<EmptyStageToggle
+				columns={stageOrder}
+				locale={board.locale}
+				showEmptyColumns={board.showEmptyColumns}
+				onChange={board.onShowEmptyColumnsChange}
+			/>
 			{createPortal(
 				<DragOverlay
 					dropAnimation={drag.crossColumnDrop ? null : SETTLE_DROP_ANIMATION}
@@ -305,10 +449,12 @@ function useKanbanCardContext(props: KanbanLayoutProps): KanbanCardContext {
 		allEntries,
 		displayPropsOverride,
 		locale,
+		onMove,
 		onOpen,
 		properties,
 		typeEntryMap,
 	} = props;
+	const movable = onMove !== undefined;
 	return useMemo(
 		() => ({
 			cardProperties: properties,
@@ -316,12 +462,14 @@ function useKanbanCardContext(props: KanbanLayoutProps): KanbanCardContext {
 			typeEntryMap,
 			displayPropsOverride,
 			cardRole: translate(locale, "layout.cardRole"),
+			movable,
 			onOpen,
 		}),
 		[
 			allEntries,
 			displayPropsOverride,
 			locale,
+			movable,
 			onOpen,
 			properties,
 			typeEntryMap,

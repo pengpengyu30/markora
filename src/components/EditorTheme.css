@@ -606,6 +606,11 @@
   zoom: var(--tolaria-overlay-zoom-inverse, 1);
 }
 
+/* The dialog portals outside .app, so it takes the dark editor surface explicitly. */
+:where(:root.dark) .mermaid-diagram__dialog {
+  --surface-editor: var(--gray-800);
+}
+
 .mermaid-diagram__dialog-viewport {
   width: 100%;
   height: 100%;
@@ -879,6 +884,11 @@ body.tldraw-whiteboard-fullscreen-open {
   overflow-wrap: anywhere;
   padding: 0 0 0 2.75rem;
   white-space: pre-wrap;
+}
+
+html[data-code-block-typography-enabled] .editor__blocknote-container .bn-block-content[data-content-type="codeBlock"] pre code {
+  font-family: var(--editor-code-block-user-font-family, var(--inline-styles-code-font-family));
+  font-size: var(--editor-code-block-user-font-size, var(--inline-styles-code-font-size));
 }
 
 .editor__code-line-number {

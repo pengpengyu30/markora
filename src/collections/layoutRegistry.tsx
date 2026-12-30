@@ -46,13 +46,16 @@ export interface CollectionLayoutSharedProps {
 
 export interface KanbanLayoutBindings {
 	groupBy: string;
+	showEmptyColumns: boolean;
+	onShowEmptyColumnsChange: (show: boolean, currentColumns: string[]) => void;
 	columnOrder: string[];
 	onColumnOrderChange: (order: string[]) => void;
 	collapsedColumns: string[];
 	hiddenColumns: string[];
 	onToggleColumnCollapsed: (group: string) => void;
 	onToggleColumnHidden: (group: string) => void;
-	onMove: (entry: VaultEntry, value: string | null) => void;
+	/** Missing where the notes can only be read: their cards stay in their columns. */
+	onMove?: (entry: VaultEntry, value: string | null) => void;
 }
 
 export interface CalendarLayoutBindings {

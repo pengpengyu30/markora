@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import type { VaultEntry, SidebarSelection, ModifiedFile, NoteStatus, ViewDefinition, ViewFile } from '../../types'
 import { createNoteForSelection, type CreateNoteForList, type InitialNoteProperties } from './noteListCreate'
+import { useUnsavedListSort } from './unsavedListSort'
 import {
   type SortOption,
   type SortDirection,
@@ -330,6 +331,7 @@ function persistOrSaveGroupSort(params: {
   typeDocument: VaultEntry | null
   selectedView: ViewFile | null
   persistence: SortPersistence | null
+  keepUnsaved: (config: SortConfig) => boolean
 }) {
   const persistenceTarget = resolveSortPersistenceTarget(
     params.groupLabel,
@@ -337,12 +339,14 @@ function persistOrSaveGroupSort(params: {
     params.selectedView,
     params.persistence,
   )
-  if (!persistenceTarget || !params.persistence) {
-    saveGroupSort(params.groupLabel, params.option, params.direction, params.setSortPrefs)
+  const config = { option: params.option, direction: params.direction }
+  if (persistenceTarget && params.persistence) {
+    persistListSort(persistenceTarget, config, params.persistence)
     return
   }
 
-  persistListSort(persistenceTarget, { option: params.option, direction: params.direction }, params.persistence)
+  if (params.groupLabel === '__list__' && params.keepUnsaved(config)) return
+  saveGroupSort(params.groupLabel, params.option, params.direction, params.setSortPrefs)
 }
 
 function deriveEffectiveSort(configOption: SortOption, customProperties: string[]): SortOption {
@@ -377,7 +381,9 @@ export function useNoteListSort(options: UseNoteListSortParams) {
   const typeDocument = useMemo(() => findSelectedTypeDocument(typeEntries, selection), [typeEntries, selection])
   const selectedView = useMemo(() => findSelectedViewFile(selection, views), [selection, views])
 
-  const listConfig = resolveListSortConfig(typeDocument, selectedView, sortPrefs)
+  const unsaved = useUnsavedListSort(typeDocument?.path ?? selectedView?.filename ?? null)
+  const { choose: keepUnsaved } = unsaved
+  const listConfig = unsaved.sort ?? resolveListSortConfig(typeDocument, selectedView, sortPrefs)
   const persistence = useMemo<SortPersistence | null>(
     () => createSortPersistence(onUpdateTypeSort, updateEntry, onUpdateViewDefinition),
     [onUpdateTypeSort, onUpdateViewDefinition, updateEntry],
@@ -399,9 +405,10 @@ export function useNoteListSort(options: UseNoteListSortParams) {
       typeDocument,
       selectedView,
       persistence,
+      keepUnsaved,
     })
     },
-    [typeDocument, selectedView, persistence],
+    [typeDocument, selectedView, persistence, keepUnsaved],
   )
 
   const filteredEntries = useFilteredEntries({
@@ -741,7 +748,7 @@ interface UseListPropertyPickerParams {
   views?: ViewFile[]
 }
 
-function resolvePropertyPicker(options: {
+interface ResolvePropertyPickerOptions {
   selectedView: ViewFile | null
   viewAvailableProperties: string[]
   viewDefaultDisplay: string[]
@@ -762,15 +769,10 @@ function resolvePropertyPicker(options: {
   typeDocument: VaultEntry | null
   onUpdateTypeSort?: (path: string, key: string, value: string | number | boolean | string[] | null) => void
   typeAvailableProperties: string[]
-}) {
-  return (
-    buildViewPropertyPicker({
-    selectedView: options.selectedView,
-    availableProperties: options.viewAvailableProperties,
-    defaultDisplay: options.viewDefaultDisplay,
-    onUpdateViewDefinition: options.onUpdateViewDefinition,
-    }) ??
-    buildFilterPropertyPicker({
+}
+
+function buildAllNotesPropertyPicker(options: ResolvePropertyPickerOptions) {
+  return buildFilterPropertyPicker({
     scope: 'all',
     isActive: options.isAllNotesView,
     availableProperties: options.allNotesAvailableProperties,
@@ -779,8 +781,11 @@ function resolvePropertyPicker(options: {
     defaultDisplay: options.allNotesDefaultDisplay,
     onSave: options.onUpdateAllNotesNoteListProperties,
     triggerTitle: 'Customize All Notes columns',
-    }) ??
-    buildFilterPropertyPicker({
+  })
+}
+
+function buildInboxPropertyPicker(options: ResolvePropertyPickerOptions) {
+  return buildFilterPropertyPicker({
     scope: 'inbox',
     isActive: options.isInboxView,
     availableProperties: options.inboxAvailableProperties,
@@ -789,17 +794,27 @@ function resolvePropertyPicker(options: {
     defaultDisplay: options.inboxDefaultDisplay,
     onSave: options.onUpdateInboxNoteListProperties,
     triggerTitle: 'Customize Inbox columns',
-    }) ??
-    buildTypePropertyPicker({
-    isSectionGroup: options.isSectionGroup,
-    typeDocument: options.typeDocument,
-    onUpdateTypeSort: options.onUpdateTypeSort,
-    typeAvailableProperties: options.typeAvailableProperties,
   })
-  )
 }
 
-type ResolvePropertyPickerOptions = Parameters<typeof resolvePropertyPicker>[0]
+function resolvePropertyPicker(options: ResolvePropertyPickerOptions) {
+  return (
+    buildViewPropertyPicker({
+      selectedView: options.selectedView,
+      availableProperties: options.viewAvailableProperties,
+      defaultDisplay: options.viewDefaultDisplay,
+      onUpdateViewDefinition: options.onUpdateViewDefinition,
+    }) ??
+    buildAllNotesPropertyPicker(options) ??
+    buildInboxPropertyPicker(options) ??
+    buildTypePropertyPicker({
+      isSectionGroup: options.isSectionGroup,
+      typeDocument: options.typeDocument,
+      onUpdateTypeSort: options.onUpdateTypeSort,
+      typeAvailableProperties: options.typeAvailableProperties,
+    })
+  )
+}
 
 function useResolvedPropertyPicker(options: ResolvePropertyPickerOptions) {
   const { selectedView, viewAvailableProperties, viewDefaultDisplay, onUpdateViewDefinition, isAllNotesView, allNotesAvailableProperties, hasCustomAllNotesProperties, allNotesNoteListProperties, allNotesDefaultDisplay, onUpdateAllNotesNoteListProperties, isInboxView, inboxAvailableProperties, hasCustomInboxProperties, inboxNoteListProperties, inboxDefaultDisplay, onUpdateInboxNoteListProperties, isSectionGroup, typeDocument, onUpdateTypeSort, typeAvailableProperties } = options
@@ -923,17 +938,28 @@ interface UseNoteListInteractionsParams {
   onAutoTriggerDiff?: () => void
   onDiscardFile?: (relativePath: string) => Promise<void>
   openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
-  onCreateNote: CreateNoteForList
+  onCreateNote?: CreateNoteForList
+}
+
+interface ListKeyDownHandlerOptions {
+  isChangesView: boolean
+  onDiscardFile?: (relativePath: string) => Promise<void>
+  highlightedPath: string | null
+  searched: VaultEntry[]
+  openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
+  handleKeyDown: (event: React.KeyboardEvent) => void
+}
+
+function isChangesContextMenuShortcut(event: React.KeyboardEvent<HTMLDivElement>) {
+  return event.shiftKey && event.key === 'F10'
 }
 
 function resolveChangesContextMenuEntry(
   event: React.KeyboardEvent<HTMLDivElement>,
-  isChangesView: boolean,
-  onDiscardFile: ((relativePath: string) => Promise<void>) | undefined,
-  highlightedPath: string | null,
-  searched: VaultEntry[],
+  options: Pick<ListKeyDownHandlerOptions, 'isChangesView' | 'onDiscardFile' | 'highlightedPath' | 'searched'>,
 ) {
-  if (!isChangesView || !onDiscardFile || !event.shiftKey || event.key !== 'F10' || !highlightedPath) return null
+  const { isChangesView, onDiscardFile, highlightedPath, searched } = options
+  if (!isChangesView || !onDiscardFile || !isChangesContextMenuShortcut(event) || !highlightedPath) return null
   return searched.find((candidate) => candidate.path === highlightedPath) ?? null
 }
 
@@ -1060,17 +1086,10 @@ function useListKeyDownHandler({
   searched,
   openContextMenuForEntry,
   handleKeyDown,
-}: {
-  isChangesView: boolean
-  onDiscardFile?: (relativePath: string) => Promise<void>
-  highlightedPath: string | null
-  searched: VaultEntry[]
-  openContextMenuForEntry: (entry: VaultEntry, point: { x: number; y: number }) => void
-  handleKeyDown: (event: React.KeyboardEvent) => void
-}) {
+}: ListKeyDownHandlerOptions) {
   return useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const entry = resolveChangesContextMenuEntry(event, isChangesView, onDiscardFile, highlightedPath, searched)
+      const entry = resolveChangesContextMenuEntry(event, { isChangesView, onDiscardFile, highlightedPath, searched })
     if (entry) {
       event.preventDefault()
       event.stopPropagation()
@@ -1127,7 +1146,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
   })
 
   const handleCreateNote = useCallback((properties?: InitialNoteProperties) => {
-    createNoteForSelection(onCreateNote, selection, properties)
+    if (onCreateNote) createNoteForSelection(onCreateNote, selection, properties)
   }, [onCreateNote, selection])
 
   const toggleGroup = useCallback((label: string) => {
@@ -1137,7 +1156,7 @@ export function useNoteListInteractions(options: UseNoteListInteractionsParams) 
   return {
     collapsedGroups,
     handleClickNote,
-    handleCreateNote,
+    handleCreateNote: onCreateNote && handleCreateNote,
     handleListKeyDown,
     multiSelect,
     noteListKeyboard,

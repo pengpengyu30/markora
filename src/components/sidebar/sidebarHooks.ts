@@ -1,9 +1,9 @@
 import {
   useState, useMemo, useEffect, useCallback, useRef,
   type KeyboardEvent as ReactKeyboardEvent,
-  type RefObject,
 } from 'react'
 import type { VaultEntry } from '../../types'
+import type { ContextMenuPoint } from '../contextMenuPosition'
 import { APP_STORAGE_KEYS, LEGACY_APP_STORAGE_KEYS, getAppStorageItem } from '../../constants/appStorage'
 import { buildTypeEntryMap } from '../../utils/typeColors'
 import { countAllNotesByFilter } from '../../utils/noteListHelpers'
@@ -13,23 +13,6 @@ import { buildTypeVisibilityLookup, isTypeSectionVisible } from '../../utils/typ
 
 export type SidebarGroupKey = 'favorites' | 'views' | 'sections' | 'folders'
 
-export interface SidebarMenuPosition {
-  x: number
-  y: number
-}
-
-export interface SidebarContextMenuState<T> {
-  target: T
-  pos: SidebarMenuPosition
-}
-
-interface PointerMenuEvent {
-  clientX: number
-  clientY: number
-  preventDefault?: () => void
-  stopPropagation?: () => void
-}
-
 interface SidebarInlineRenameInputOptions {
   initialValue: string
   onCancel: () => void
@@ -37,76 +20,15 @@ interface SidebarInlineRenameInputOptions {
   selectTextOnFocus?: boolean
 }
 
-const KEYBOARD_MENU_FALLBACK: SidebarMenuPosition = { x: 20, y: 100 }
-
-export function getPointerMenuPosition(event: PointerMenuEvent): SidebarMenuPosition {
-  return { x: event.clientX, y: event.clientY }
-}
+const KEYBOARD_MENU_FALLBACK: ContextMenuPoint = { x: 20, y: 100 }
 
 export function getElementMenuPosition(
   element: HTMLElement | null,
-  fallback: SidebarMenuPosition = KEYBOARD_MENU_FALLBACK,
-): SidebarMenuPosition {
+  fallback: ContextMenuPoint = KEYBOARD_MENU_FALLBACK,
+): ContextMenuPoint {
   const bounds = element?.getBoundingClientRect()
   if (!bounds) return fallback
   return { x: bounds.left + 16, y: bounds.top + bounds.height }
-}
-
-export function useOutsideClick<T extends HTMLElement>(
-  ref: RefObject<T | null>,
-  isOpen: boolean,
-  onClose: () => void,
-) {
-  useEffect(() => {
-    if (!isOpen) return
-    const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [ref, isOpen, onClose])
-}
-
-export function useDismissableSidebarLayer<T extends HTMLElement>(
-  ref: RefObject<T | null>,
-  isOpen: boolean,
-  onClose: () => void,
-) {
-  useOutsideClick(ref, isOpen, onClose)
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [isOpen, onClose])
-}
-
-export function useSidebarContextMenu<T>() {
-  const [contextMenu, setContextMenu] = useState<SidebarContextMenuState<T> | null>(null)
-  const contextMenuRef = useRef<HTMLDivElement>(null)
-  const closeContextMenu = useCallback(() => setContextMenu(null), [])
-  useDismissableSidebarLayer(contextMenuRef, !!contextMenu, closeContextMenu)
-
-  const openContextMenuAt = useCallback((target: T, pos: SidebarMenuPosition) => {
-    setContextMenu({ target, pos })
-  }, [])
-
-  const openContextMenuFromPointer = useCallback((target: T, event: PointerMenuEvent) => {
-    event.preventDefault?.()
-    event.stopPropagation?.()
-    openContextMenuAt(target, getPointerMenuPosition(event))
-  }, [openContextMenuAt])
-
-  return {
-    closeContextMenu,
-    contextMenu,
-    contextMenuRef,
-    openContextMenuAt,
-    openContextMenuFromPointer,
-  }
 }
 
 export function useSidebarInlineRenameInput({
@@ -219,7 +141,12 @@ export function computeReorder(sectionIds: string[], activeId: string, overId: s
   return reordered
 }
 
-function buildCustomizeArgs(typeEntry: VaultEntry, prop: 'icon' | 'color', value: string): [string, string] {
+type CustomizeProp = 'icon' | 'color'
+type CustomizeTypeHandler = (typeName: string, icon: string, color: string) => void
+/** The property being customized and its new value. */
+type CustomizationChange = [prop: CustomizeProp, value: string]
+
+function buildCustomizeArgs(typeEntry: Partial<VaultEntry>, [prop, value]: CustomizationChange): [string, string] {
   return [
     prop === 'icon' ? value : (typeEntry.icon ?? 'file-text'),
     prop === 'color' ? value : (typeEntry.color ?? 'blue'),
@@ -229,14 +156,11 @@ function buildCustomizeArgs(typeEntry: VaultEntry, prop: 'icon' | 'color', value
 export function applyCustomization(
   target: string | null,
   typeEntryMap: Record<string, VaultEntry>,
-  onCustomizeType: ((typeName: string, icon: string, color: string) => void) | undefined,
-  prop: 'icon' | 'color',
-  value: string,
+  onCustomizeType: CustomizeTypeHandler | undefined,
+  ...change: CustomizationChange
 ): void {
   if (!target || !onCustomizeType) return
   const typeEntry = Reflect.get(typeEntryMap, target) as VaultEntry | undefined
-  const [icon, color] = typeEntry
-    ? buildCustomizeArgs(typeEntry, prop, value)
-    : [prop === 'icon' ? value : 'file-text', prop === 'color' ? value : 'blue']
+  const [icon, color] = buildCustomizeArgs(typeEntry ?? {}, change)
   onCustomizeType(target, icon, color)
 }

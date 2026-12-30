@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { encodeCollectionLayoutKey } from "../../shared/collectionPresentation";
 import { makeEntry } from "../../test-utils/noteListTestUtils";
 import {
+	allStageColumns,
 	cardDisplayProperties,
 	cardId,
 	columnFromId,
 	columnId,
+	columnsWithCards,
 	groupEntries,
 	groupValueFor,
 	hiddenColumnSummaries,
@@ -31,6 +33,18 @@ const gamma = makeEntry({
 });
 
 describe("kanbanModel", () => {
+	it("retains saved stage order when a stage has no cards", () => {
+		expect(
+			allStageColumns(["Doing", ""], ["Backlog", "Doing", "Review", ""]),
+		).toEqual(["Backlog", "Doing", "Review", ""]);
+	});
+	it("keeps only stages that have cards, in their order", () => {
+		const grouped = groupEntries([alpha, gamma], "status");
+		expect(columnsWithCards(["Done", "Review", "Doing", ""], grouped)).toEqual([
+			"Done",
+			"Doing",
+		]);
+	});
 	it("matches Rust's UTF-8 URL-safe layout filename contract", () => {
 		expect(encodeCollectionLayoutKey("type:Café")).toBe("dHlwZTpDYWbDqQ");
 	});

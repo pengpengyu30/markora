@@ -318,3 +318,34 @@ proposed → active → superseded
 | [0326](0326-linux-render-latency-gate.md) | Linux render latency gate measures the real desktop app under Xvfb against a main build measured in the same run | active |
 | [0327](0327-members-guests-and-public-link-visitors.md) | Members take a paid seat, named guests are note-scoped and free, and public-link visitors are an anonymous link: subject on one note | active |
 | [0328](0328-gpu-based-linux-webkit-rendering-safeguards.md) | GPU-based Linux WebKit rendering safeguards | active |
+| [0329](0329-heading-wikilinks-and-settled-heading-rename-rewrites.md) | Heading wikilinks (`[[Note#Heading]]`) and settled heading-rename link rewrites | active |
+| [0330](0330-editor-image-uploads-use-raw-byte-transport.md) | Editor image uploads use raw byte transport | active |
+| [0331](0331-code-block-typing-cases-in-the-linux-render-gate.md) | Code-block and long-note typing cases in the Linux render gate, with a ratio to the normal note of the same run | active |
+| [0332](0332-live-markdown-note-links-mirror-the-rust-parser.md) | Live Markdown note links use a TypeScript mirror of the Rust parser in the idle metadata worker | active |
+| [0333](0333-android-release-builds-on-eas.md) | Android release builds use EAS with a permanent application ID | active |
+| [0334](0334-a-pinned-favorite-scopes-the-sidebar-like-a-pinned-view.md) | A pinned favorite scopes the sidebar like a pinned view | active |
+| [0335](0335-mcp-vault-lifecycle-allowed-roots-and-public-remotes.md) | MCP vault lifecycle is limited to user-allowed roots and public https/ssh remotes | active |
+| [0336](0336-mcp-websocket-bridges-require-a-per-launch-token.md) | The local MCP WebSocket bridges require a per-launch token | active |
+| [0337](0337-android-phone-back-moves-up-one-screen.md) | Android phone Back moves up one screen through one workspace listener | active |
+| [0338](0338-desktop-mermaid-mindmaps-use-the-tidy-tree-layout.md) | Desktop Mermaid mindmaps use the tidy-tree layout | active |
+| [0339](0339-linux-render-gate-compares-main-and-candidate-within-one-attempt.md) | Linux render gate compares main and candidate within one attempt | active |
+| [0340](0340-patch-tao-dead-key-panic-in-windows-releases.md) | Patch tao's dead-key panic in Windows releases and upload Windows debug symbols | active |
+| [0341](0341-android-note-swipe-keeps-action-selection-window.md) | Android note-row full swipes leave a selection window for revealed actions | active |
+| [0342](0342-sheet-columns-fit-content-unless-width-is-saved.md) | Sheet columns fit their content unless the note saves a width | active |
+| [0343](0343-pdf-preview-legacy-build-and-webview-polyfills.md) | PDF preview uses the PDF.js legacy build plus webview polyfills | active |
+| [0344](0344-web-uses-the-desktop-frame.md) | Tolaria Web uses the desktop's frame, with web content in the sidebar's slots | active |
+| [0345](0345-living-ui-catalog-with-desktop-and-web-separation.md) | Living UI catalog with separated Desktop and Web capture pipelines | active |
+| [0346](0346-web-sidebar-without-window-row.md) | Tolaria Web's sidebar has no window row, and mentions syncing only when something is wrong | active |
+| [0347](0347-shared-notes-have-a-page-of-their-own.md) | Someone else's single notes open without the vault around them, listed by the browser from what was shared | active |
+| [0348](0348-invitations-are-offers-until-accepted.md) | An invitation is an offer until it is accepted, and its seat is charged then; the server alone decides about seats | active |
+| [0349](0349-ended-sessions-keep-changes-on-the-device.md) | When a session ends, the web app keeps what is written and sends it once the same person has logged in again | active |
+| [0350](0350-a-browser-keeps-things-for-one-account.md) | What a browser keeps belongs to one account, and goes when that person logs out | active |
+| [0351](0351-an-ended-subscription-leaves-a-vault-to-read.md) | An ended subscription leaves a vault to read: what would change it isn't offered, and it comes back by itself | active |
+| [0352](0352-hosted-addresses-name-the-vault-in-their-path.md) | On the hosted front the path alone says whose vault a page shows; the query names the note | active |
+| [0353](0353-deleted-notes-come-back-on-the-web.md) | On the web a deleted note comes back out of the vault's history: at once with Undo, later from a list, and still without a trash | active |
+| [0354](0354-word-and-textbundle-note-export.md) | A note exports as a Word file or a Textbundle from the note's menu, written by the Rust backend | active |
+| [0355](0355-exports-go-to-an-export-folder.md) | Word and Textbundle exports go straight into an export folder set in Settings, Downloads by default | active |
+| [0356](0356-shares-name-a-note-by-path-and-commit.md) | A share names its note by a path in one commit, and the vault's server finds the note again in the history | active |
+| [0357](0357-images-of-shared-notes-by-who-put-them-in.md) | A shared note opens the images that people with the whole vault put into it, which the vault's server reads from the history | active |
+| [0358](0358-windows-and-linux-main-window-starts-undecorated.md) | The Windows and Linux main window starts without native decorations | active |
+| [0359](0359-what-a-browser-keeps-goes-with-the-vault.md) | What a browser keeps of a vault goes when the vault is gone | active |

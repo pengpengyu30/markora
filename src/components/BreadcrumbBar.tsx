@@ -2,6 +2,10 @@ import { memo, useEffect, useImperativeHandle, useRef } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspaceInitialsBadge } from './WorkspaceInitialsBadge'
 import { NotePresence } from './NotePresence'
+import { SharedNoteActions } from './shared-notes/SharedNoteActions'
+import { SharedNoteCrumbs } from './shared-notes/SharedNoteCrumbs'
+import { useSharedNotesReader } from '../hooks/useSharedNotesView'
+import type { SharedNotesReader } from '../lib/sharing/sharedNotesReader'
 import { useDragRegion } from '../hooks/useDragRegion'
 import { NoteHistoryDrawer } from './note-history/NoteHistoryDrawer'
 import { BreadcrumbTooltipContext, useBreadcrumbTooltipController } from './breadcrumb-bar/breadcrumbTooltip'
@@ -9,6 +13,8 @@ import { InspectorAction, NoteToolbarActions } from './breadcrumb-bar/Breadcrumb
 import { BreadcrumbOverflowMenu } from './breadcrumb-bar/BreadcrumbOverflowMenu'
 import { useBreadcrumbOverflow } from './breadcrumb-bar/useBreadcrumbOverflow'
 import { FilenameCrumb } from './breadcrumb-bar/FilenameCrumb'
+import { FolderCrumb } from './breadcrumb-bar/FolderCrumb'
+import { BreadcrumbSeparator } from './breadcrumb-bar/BreadcrumbSeparator'
 import type { BreadcrumbBarProps } from './breadcrumb-bar/breadcrumbBarProps'
 
 function BreadcrumbTitleSkeleton() {
@@ -21,11 +27,27 @@ function BreadcrumbTitleSkeleton() {
   )
 }
 
-function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename'> & {
-  actionsRef: React.RefObject<HTMLDivElement | null>
+type NoteActionsProps = Omit<BreadcrumbBarProps, 'wordCount' | 'barRef' | 'onRenameFilename' | 'vaultPath'> & {
   overflowCollapsed: boolean
+}
+
+function VaultNoteActions(options: NoteActionsProps) {
+  const { entry, overflowCollapsed, locale = 'en' } = options
+  return (
+    <>
+      <NoteToolbarActions {...options} locale={locale} />
+      <BreadcrumbOverflowMenu {...options} showResponsiveActions={overflowCollapsed} locale={locale} />
+      <InspectorAction inspectorCollapsed={options.inspectorCollapsed} locale={locale} onToggleInspector={options.onToggleInspector} />
+      <NoteHistoryDrawer notePath={entry.path} locale={locale} />
+    </>
+  )
+}
+
+function BreadcrumbActions({ actionsRef, reader, ...options }: NoteActionsProps & {
+  actionsRef: React.RefObject<HTMLDivElement | null>
+  reader: SharedNotesReader | null
 }) {
-  const { entry, actionsRef, overflowCollapsed, locale = 'en' } = options
+  const { entry, overflowCollapsed, locale = 'en' } = options
 
   return (
     <div
@@ -34,17 +56,12 @@ function BreadcrumbActions(options: Omit<BreadcrumbBarProps, 'wordCount' | 'barR
       data-overflow-collapsed={overflowCollapsed}
       style={{ gap: 8 }}
     >
-      <NotePresence locale={locale} />
-      <NoteToolbarActions {...options} locale={locale} />
-      <BreadcrumbOverflowMenu {...options} showResponsiveActions={overflowCollapsed} locale={locale} />
-      <InspectorAction inspectorCollapsed={options.inspectorCollapsed} locale={locale} onToggleInspector={options.onToggleInspector} />
-      <NoteHistoryDrawer notePath={entry.path} locale={locale} />
+      <NotePresence noteTitle={entry.title} locale={locale} />
+      {reader
+        ? <SharedNoteActions {...options} reader={reader} locale={locale} />
+        : <VaultNoteActions {...options} locale={locale} />}
     </div>
   )
-}
-
-function BreadcrumbSeparator() {
-  return <span aria-hidden="true" className="shrink-0 text-border">›</span>
 }
 
 function WorkspaceCrumb({ entry }: Pick<BreadcrumbBarProps, 'entry'>) {
@@ -69,13 +86,15 @@ function BreadcrumbTitle({
   locale,
   loadingTitle,
   onRenameFilename,
-}: Pick<BreadcrumbBarProps, 'content' | 'entry' | 'locale' | 'loadingTitle' | 'onRenameFilename'>) {
+  vaultPath,
+}: Pick<BreadcrumbBarProps, 'content' | 'entry' | 'locale' | 'loadingTitle' | 'onRenameFilename' | 'vaultPath'>) {
   const typeLabel = entry.isA ?? 'Note'
   return (
     <div className="breadcrumb-bar__title-content flex items-center gap-1.5 min-w-0 text-sm text-muted-foreground">
       <WorkspaceCrumb entry={entry} />
-      <span className="shrink-0">{typeLabel}</span>
+      <span className="max-w-full shrink-0 truncate">{typeLabel}</span>
       <BreadcrumbSeparator />
+      <FolderCrumb entry={entry} locale={locale} vaultPath={vaultPath} />
       <div className="flex min-w-0 items-center gap-1 truncate">
         {loadingTitle
           ? <BreadcrumbTitleSkeleton />
@@ -111,6 +130,10 @@ function useBreadcrumbDragRegion(barRef: BreadcrumbBarProps['barRef']) {
   return breadcrumbDragRegionRef
 }
 
+function BreadcrumbDragSpacer() {
+  return <div aria-hidden="true" data-tauri-drag-region className="breadcrumb-bar__drag-spacer w-6 shrink-0" />
+}
+
 export const BreadcrumbBar = memo(function BreadcrumbBar({
   content,
   entry,
@@ -118,6 +141,7 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
   locale = 'en',
   loadingTitle = false,
   onRenameFilename,
+  vaultPath,
   ...actionProps
 }: BreadcrumbBarProps) {
   const breadcrumbDragRegionRef = useBreadcrumbDragRegion(barRef)
@@ -125,6 +149,7 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
   const titleRef = useRef<HTMLDivElement | null>(null)
   const overflowCollapsed = useBreadcrumbOverflow(titleRef, actionsRef)
   const tooltipController = useBreadcrumbTooltipController()
+  const reader = useSharedNotesReader()
 
   return (
     <TooltipProvider>
@@ -137,24 +162,24 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
           style={BAR_STYLE}
         >
           <div ref={titleRef} className="breadcrumb-bar__title min-w-0 flex-1 overflow-hidden">
-            <BreadcrumbTitle
-              content={content}
-              entry={entry}
-              locale={locale}
-              loadingTitle={loadingTitle}
-              onRenameFilename={onRenameFilename}
-            />
+            {reader ? <SharedNoteCrumbs reader={reader} notePath={entry.path} locale={locale} /> : (
+              <BreadcrumbTitle
+                content={content}
+                entry={entry}
+                locale={locale}
+                loadingTitle={loadingTitle}
+                onRenameFilename={onRenameFilename}
+                vaultPath={vaultPath}
+              />
+            )}
           </div>
-          <div
-            aria-hidden="true"
-            data-tauri-drag-region
-            className="breadcrumb-bar__drag-spacer w-6 shrink-0"
-          />
+          <BreadcrumbDragSpacer />
           <BreadcrumbActions
             actionsRef={actionsRef}
             entry={entry}
             locale={locale}
             overflowCollapsed={overflowCollapsed}
+            reader={reader}
             {...actionProps}
           />
         </div>

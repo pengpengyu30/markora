@@ -39,11 +39,22 @@ export interface ViewDefinition {
 		columnOrder?: string[];
 		collapsedColumns?: string[];
 		hiddenColumns?: string[];
+		showEmptyColumns?: boolean;
+		/** Kanban stages remembered for the grouping properties the board is not grouped by right now. */
+		stagesByGroup?: Record<
+			string,
+			{
+				columnOrder: string[];
+				collapsedColumns: string[];
+				hiddenColumns: string[];
+			}
+		>;
 		dateProperty?: string | null;
 		endDateProperty?: string | null;
 		view?: "month" | "week" | "quarter" | "year";
 		showWeekends?: boolean;
 		showIcons?: boolean;
+		showWeekNumbers?: boolean;
 		showWikiLinks?: boolean;
 		hiddenRelationships?: string[];
 		hiddenTypes?: string[];

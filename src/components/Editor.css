@@ -22,6 +22,11 @@
 	opacity: 0.55;
 }
 
+/* Heading link whose note exists but whose heading does not */
+.wikilink--partly-broken {
+	text-decoration-style: dashed;
+}
+
 /* Breadcrumb bar: border can still react to the data attribute, but the
    breadcrumb filename/title stays visible at all times. */
 .breadcrumb-bar {
@@ -65,6 +70,11 @@ body.mac-chrome
 
 .breadcrumb-bar__actions[data-overflow-collapsed="true"]
 	.breadcrumb-bar__overflowable-action {
+	display: none;
+}
+
+/* A group without buttons would still take its gap in the row. */
+.breadcrumb-bar__overflowable-action:empty {
 	display: none;
 }
 
@@ -185,6 +195,15 @@ body.mac-chrome
 .editor__blocknote-container .bn-editor {
 	width: 100%;
 	padding: 20px 0;
+}
+
+/* BlockNote puts children beside the item. Resolve their logical indent
+   from the parent item's reading edge, even in a mixed-direction note. */
+.editor__blocknote-container
+	[data-content-type$="ListItem"]:dir(rtl)
+	+ .bn-block-group {
+	margin-inline-start: 0;
+	margin-inline-end: var(--lists-indent-size);
 }
 
 .editor__blocknote-container .bn-suggestion-menu {

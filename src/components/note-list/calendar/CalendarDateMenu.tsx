@@ -14,6 +14,7 @@ import {
 import type { CalendarSettings } from "../../../collections/collectionTypes";
 import { type AppLocale, translate } from "../../../lib/i18n";
 import { trackEvent } from "../../../lib/telemetry";
+import { isWebBuild } from "../../../utils/webBuild";
 import { CREATED_DATE_PROPERTY, MODIFIED_DATE_PROPERTY } from "./calendarModel";
 
 const NO_END_DATE = "__none__";
@@ -105,24 +106,52 @@ function EndDateItems({
 	);
 }
 
+function DisplayOptions({ settings, locale, onChange }: CalendarDateMenuProps) {
+	return (
+		<>
+			<DropdownMenuCheckboxItem
+				checked={settings.showWeekends}
+				onCheckedChange={(checked) =>
+					changeSetting(onChange, { showWeekends: checked === true })
+				}
+				data-testid="calendar-show-weekends"
+			>
+				{translate(locale, "calendar.showWeekends")}
+			</DropdownMenuCheckboxItem>
+			<DropdownMenuCheckboxItem
+				checked={settings.showIcons}
+				onCheckedChange={(checked) =>
+					changeSetting(onChange, { showIcons: checked === true })
+				}
+				data-testid="calendar-show-icons"
+			>
+				{translate(locale, "calendar.showIcons")}
+			</DropdownMenuCheckboxItem>
+			{!isWebBuild() && settings.view === "month" && (
+				<DropdownMenuCheckboxItem
+					checked={settings.showWeekNumbers ?? false}
+					onCheckedChange={(checked) =>
+						changeSetting(onChange, { showWeekNumbers: checked === true })
+					}
+					data-testid="calendar-show-week-numbers"
+				>
+					{translate(locale, "calendar.showWeekNumbers")}
+				</DropdownMenuCheckboxItem>
+			)}
+		</>
+	);
+}
+
 /** The calendar's header control, next to the layout menu like Kanban's group-by. */
 export function CalendarDateMenu(props: CalendarDateMenuProps) {
-	const {
-		settings,
-		dateProperty,
-		dateOptions,
-		locale,
-		triggerClassName,
-		onChange,
-	} = props;
+	const { dateProperty, locale, onChange } = props;
 	const label = dateProperty
 		? translate(locale, "calendar.dateMenu", {
 				property: datePropertyLabel(dateProperty, locale),
 			})
 		: translate(locale, "calendar.dateProperty");
 	return (
-		// Non-modal like the other header menus: the modal scroll lock shifts the whole WebKitGTK window while open.
-		<DropdownMenu modal={false}>
+		<DropdownMenu>
 			<ActionTooltip copy={{ label }}>
 				<span className="inline-flex">
 					<DropdownMenuTrigger asChild>
@@ -130,7 +159,7 @@ export function CalendarDateMenu(props: CalendarDateMenuProps) {
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							className={triggerClassName}
+							className={props.triggerClassName}
 							aria-label={label}
 							data-testid="calendar-date-menu-button"
 						>
@@ -152,7 +181,7 @@ export function CalendarDateMenu(props: CalendarDateMenuProps) {
 						})
 					}
 				>
-					{startOptions(dateProperty, dateOptions).map((property) => (
+					{startOptions(dateProperty, props.dateOptions).map((property) => (
 						<DropdownMenuRadioItem
 							key={property}
 							value={property}
@@ -165,24 +194,7 @@ export function CalendarDateMenu(props: CalendarDateMenuProps) {
 				<DropdownMenuSeparator />
 				<EndDateItems {...props} />
 				<DropdownMenuSeparator />
-				<DropdownMenuCheckboxItem
-					checked={settings.showWeekends}
-					onCheckedChange={(checked) =>
-						changeSetting(onChange, { showWeekends: checked === true })
-					}
-					data-testid="calendar-show-weekends"
-				>
-					{translate(locale, "calendar.showWeekends")}
-				</DropdownMenuCheckboxItem>
-				<DropdownMenuCheckboxItem
-					checked={settings.showIcons}
-					onCheckedChange={(checked) =>
-						changeSetting(onChange, { showIcons: checked === true })
-					}
-					data-testid="calendar-show-icons"
-				>
-					{translate(locale, "calendar.showIcons")}
-				</DropdownMenuCheckboxItem>
+				<DisplayOptions {...props} />
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

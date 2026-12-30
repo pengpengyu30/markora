@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { createFixtureVaultCopy, openFixtureVault, removeFixtureVaultCopy } from '../helpers/fixtureVault'
 import { executeCommand, openCommandPalette } from './helpers'
 import { RUNTIME_STYLE_NONCE } from '../../src/lib/runtimeStyleNonce'
@@ -63,6 +63,30 @@ const REPORTED_TIMELINE_DIAGRAM = [
   '    08:00 : Wake up',
   '    09:30 : Focus block',
   '    12:15 : Lunch',
+  '```',
+].join('\n')
+const REPORTED_MINDMAP_LABELS = [
+  'Look Below the Event',
+  'What a System Is',
+  'Stocks and Flows',
+  'Reinforcing Loops',
+  'Balancing Loops',
+  'Delays',
+  'Limits to Growth',
+  'Bottlenecks',
+  'Leverage Points',
+  'Systems Over Goals',
+  'Setup Produces Behaviour',
+  'Fixes That Fail',
+  'Slack',
+  'Drawing a System',
+  'Four Places to Push',
+]
+const REPORTED_MINDMAP_DIAGRAM = [
+  '```mermaid',
+  'mindmap',
+  '  root((Systems Thinking))',
+  ...REPORTED_MINDMAP_LABELS.map(label => `    ${label}`),
   '```',
 ].join('\n')
 const SYSTEM_OVERVIEW_DIAGRAM = [
@@ -150,65 +174,40 @@ const MEASURED_MERMAID_DIAGRAM_CASES = [
   },
 ] as const
 
+// The Mermaid notes push fixture titles below the fold of the default-height note list.
+test.use({ viewport: { width: 1280, height: 1200 } })
+
+interface MermaidNoteFixture {
+  fileName: string
+  title: string
+  date: string
+  diagram: string
+}
+
+const MERMAID_NOTE_FIXTURES: MermaidNoteFixture[] = [
+  { fileName: 'mermaid-reported.md', title: 'Mermaid Reported', date: '2026-04-29', diagram: REPORTED_THEME_DIAGRAM },
+  { fileName: 'mermaid-database.md', title: 'Mermaid Database', date: '2026-06-21', diagram: REPORTED_DATABASE_DIAGRAM },
+  { fileName: 'mermaid-gantt.md', title: 'Mermaid Gantt', date: '2026-06-24', diagram: REPORTED_GANTT_DIAGRAM },
+  { fileName: 'mermaid-timeline.md', title: 'Mermaid Timeline', date: '2026-07-07', diagram: REPORTED_TIMELINE_DIAGRAM },
+]
+const MINDMAP_NOTE_FIXTURE: MermaidNoteFixture = {
+  fileName: 'mermaid-mindmap.md',
+  title: 'Mermaid Mindmap',
+  date: '2026-12-15',
+  diagram: REPORTED_MINDMAP_DIAGRAM,
+}
+
+function writeMermaidNote({ fileName, title, date, diagram }: MermaidNoteFixture): void {
+  fs.writeFileSync(
+    path.join(tempVaultDir, 'note', fileName),
+    ['---', 'Status: Active', `Date: ${date}T00:00:00`, '---', '', `# ${title}`, '', diagram, ''].join('\n'),
+  )
+}
+
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000)
   tempVaultDir = createFixtureVaultCopy()
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-reported.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-04-29T00:00:00',
-      '---',
-      '',
-      '# Mermaid Reported',
-      '',
-      REPORTED_THEME_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-database.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-06-21T00:00:00',
-      '---',
-      '',
-      '# Mermaid Database',
-      '',
-      REPORTED_DATABASE_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-gantt.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-06-24T00:00:00',
-      '---',
-      '',
-      '# Mermaid Gantt',
-      '',
-      REPORTED_GANTT_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
-  fs.writeFileSync(
-    path.join(tempVaultDir, 'note', 'mermaid-timeline.md'),
-    [
-      '---',
-      'Status: Active',
-      'Date: 2026-07-07T00:00:00',
-      '---',
-      '',
-      '# Mermaid Timeline',
-      '',
-      REPORTED_TIMELINE_DIAGRAM,
-      '',
-    ].join('\n'),
-  )
+  MERMAID_NOTE_FIXTURES.forEach(writeMermaidNote)
   await openFixtureVault(page, tempVaultDir, { installedAiAgents: ['claude_code'] })
 })
 
@@ -327,9 +326,43 @@ async function computedCss(locator: Locator, property: 'background-color' | 'col
 async function switchToResolvedTheme(page: Page, mode: 'dark' | 'light'): Promise<void> {
   const root = page.locator('html')
   if (await root.getAttribute('data-theme') !== mode) {
-    await page.getByTestId('status-theme-mode').click()
+    await openCommandPalette(page)
+    await executeCommand(page, mode === 'dark' ? 'Use Dark Mode' : 'Use Light Mode')
   }
   await expect(root).toHaveAttribute('data-theme', mode)
+}
+
+async function readArrowContrast(page: Page) {
+  const viewport = page.getByTestId('mermaid-diagram-viewport').first()
+  return viewport.evaluate((element) => {
+    const channels = (color: string) => (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number)
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color).map((value) => {
+        const channel = value / 255
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const contrast = (first: string, second: string) => {
+      const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a)
+      return (lighter + 0.05) / (darker + 0.05)
+    }
+    const background = getComputedStyle(element).backgroundColor
+    const line = element.querySelector('.flowchart-link')
+    const arrowhead = element.querySelector('marker path')
+    if (!line || !arrowhead) return null
+    return {
+      lineContrast: contrast(getComputedStyle(line).stroke, background),
+      arrowheadContrast: contrast(getComputedStyle(arrowhead).fill, background),
+    }
+  })
+}
+
+async function expectVisibleArrows(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const arrowContrast = await readArrowContrast(page)
+    return arrowContrast ? Math.min(arrowContrast.lineContrast, arrowContrast.arrowheadContrast) : 0
+  }, { timeout: 15_000 }).toBeGreaterThanOrEqual(3)
 }
 
 async function setDocumentZoom(page: Page, percent: number): Promise<void> {
@@ -376,8 +409,9 @@ async function readStyleNonce(svg: Locator): Promise<string | null> {
 
 async function labelFitsNode(node: Locator): Promise<boolean> {
   return node.evaluate((element) => {
-    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')!
-    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')!
+    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')
+    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')
+    if (!shape || !label) return false
     const shapeBox = shape.getBoundingClientRect()
     const labelBox = label.getBoundingClientRect()
     return [
@@ -389,8 +423,9 @@ async function labelFitsNode(node: Locator): Promise<boolean> {
 
 async function labelIsHorizontallyCenteredInNode(node: Locator): Promise<boolean> {
   return node.evaluate((element) => {
-    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')!
-    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')!
+    const shape = element.querySelector<SVGGraphicsElement>('rect, polygon, circle, ellipse, path')
+    const label = element.querySelector<SVGGraphicsElement | HTMLElement>('.nodeLabel, text')
+    if (!shape || !label) return false
     const shapeBox = shape.getBoundingClientRect()
     const labelBox = label.getBoundingClientRect()
     const shapeCenter = shapeBox.left + shapeBox.width / 2
@@ -475,6 +510,51 @@ async function expectMermaidDiagramMetrics({
   expect((await readMermaidDiagramMetrics(page, 0, nodeSelector)).width).toBeGreaterThan(0)
 }
 
+async function addMindmapNote(page: Page): Promise<void> {
+  // Written after the vault opens: one more note at boot pushes fixture titles out of the note list.
+  writeMermaidNote(MINDMAP_NOTE_FIXTURE)
+  await reloadVault(page)
+}
+
+async function readMindmapLayout(page: Page, diagramIndex: number) {
+  return mermaidSvg(page, diagramIndex).evaluate((svg) => {
+    const svgBox = svg.getBoundingClientRect()
+    const nodes = Array.from(svg.querySelectorAll<SVGTextElement>('.node text')).map((text) => {
+      const node = text.closest('.node') ?? text
+      const nodeBox = node.getBoundingClientRect()
+      const textBox = text.getBoundingClientRect()
+      return {
+        centerX: nodeBox.left + nodeBox.width / 2,
+        left: nodeBox.left,
+        right: nodeBox.right,
+        labelCenterOffset: Math.abs((textBox.left + textBox.right) / 2 - (nodeBox.left + nodeBox.right) / 2),
+        isRoot: node.classList.contains('section-root'),
+        label: Array.from(node.querySelectorAll('text > tspan'), row => (row.textContent ?? '').trim()).join(' '),
+        labelInsideSvg: textBox.left >= svgBox.left - 1 && textBox.right <= svgBox.right + 1,
+        labelInsideNode: textBox.left >= nodeBox.left - 1 && textBox.right <= nodeBox.right + 1,
+      }
+    })
+    const missingRoot = { centerX: Number.NaN, label: '', labelCenterOffset: Number.POSITIVE_INFINITY }
+    const root = nodes.find(node => node.isRoot) ?? missingRoot
+    const branches = nodes.filter(node => !node.isRoot)
+    const left = branches.filter(node => node.centerX < root.centerX)
+    const right = branches.filter(node => node.centerX > root.centerX)
+    const spread = (edges: number[]) => (edges.length === 0 ? Infinity : Math.max(...edges) - Math.min(...edges))
+    return {
+      rootLabel: root.label,
+      rootCentered: Math.abs(root.centerX - (svgBox.left + svgBox.width / 2)) <= svgBox.width * 0.1,
+      rootLabelCentered: root.labelCenterOffset <= 2,
+      labels: branches.map(node => node.label).sort(),
+      clippedLabels: nodes.filter(node => !node.labelInsideSvg || !node.labelInsideNode).map(node => node.label),
+      leftCount: left.length,
+      rightCount: right.length,
+      // Edges facing the root line up when branches form a tree instead of spokes.
+      leftColumnSpread: spread(left.map(node => node.right)),
+      rightColumnSpread: spread(right.map(node => node.left)),
+    }
+  })
+}
+
 function readNoteBFile(): string {
   return fs.readFileSync(path.join(tempVaultDir, 'note', 'note-b.md'), 'utf8')
 }
@@ -507,12 +587,41 @@ test('Mermaid database node labels stay centered inside cylinders', async ({ pag
   })
 })
 
+test('Mermaid mindmaps show full labels on branches left and right of a centered root', async ({ page }) => {
+  await addMindmapNote(page)
+  await openNote(page, 'Mermaid Mindmap')
+  await expectRenderedDiagramCount(page, 1)
+  await expect.poll(() => readMindmapLayout(page, 0), { timeout: 15_000 }).toMatchObject({
+    rootLabel: 'Systems Thinking',
+    rootCentered: true,
+    rootLabelCentered: true,
+    labels: [...REPORTED_MINDMAP_LABELS].sort(),
+    clippedLabels: [],
+  })
+  const layout = await readMindmapLayout(page, 0)
+  expect(layout.leftCount + layout.rightCount).toBe(REPORTED_MINDMAP_LABELS.length)
+  expect(Math.abs(layout.leftCount - layout.rightCount)).toBeLessThanOrEqual(1)
+  expect(layout.leftColumnSpread).toBeLessThanOrEqual(2)
+  expect(layout.rightColumnSpread).toBeLessThanOrEqual(2)
+})
+
 for (const diagramCase of MEASURED_MERMAID_DIAGRAM_CASES) {
   test(diagramCase.name, async ({ page }) => {
     await openNote(page, diagramCase.noteTitle)
     await expectMermaidDiagramMetrics({ ...diagramCase, page })
   })
 }
+
+test('Mermaid arrows stay visible against the diagram background in light and dark mode', async ({ page }) => {
+  await openNote(page, 'Mermaid Database')
+  await expectRenderedDiagramCount(page, 1)
+
+  await switchToResolvedTheme(page, 'light')
+  await expectVisibleArrows(page)
+
+  await switchToResolvedTheme(page, 'dark')
+  await expectVisibleArrows(page)
+})
 
 test('fullscreen Mermaid diagrams keep the active Tolaria surface in dark mode', async ({ page }) => {
   await openNote(page, 'Mermaid Reported')
@@ -580,23 +689,24 @@ test('Mermaid diagram clicks stay stable while a vault reload settles', async ({
   expect(pageErrors).toEqual([])
 })
 
+const ROUND_TRIP_DIAGRAMS = [
+  FIRST_DIAGRAM,
+  REPORTED_THEME_DIAGRAM,
+  INVALID_DIAGRAM,
+  SECOND_DIAGRAM,
+  SYSTEM_OVERVIEW_DIAGRAM,
+]
+
+function expectRawContainsDiagrams(raw: string, diagrams: string[]): void {
+  for (const diagram of diagrams) expect(raw).toContain(diagram)
+}
+
 test('Mermaid diagrams render, fall back, and round-trip through raw mode', async ({ page }) => {
   await openNote(page, 'Note B')
   await toggleRawMode(page, '.cm-content')
 
   const originalContent = await getRawEditorContent(page)
-  const nextContent = `${originalContent.trimEnd()}
-
-${FIRST_DIAGRAM}
-
-${REPORTED_THEME_DIAGRAM}
-
-${INVALID_DIAGRAM}
-
-${SECOND_DIAGRAM}
-
-${SYSTEM_OVERVIEW_DIAGRAM}
-`
+  const nextContent = `${[originalContent.trimEnd(), ...ROUND_TRIP_DIAGRAMS].join('\n\n')}\n`
 
   await setRawEditorContent(page, nextContent)
   await expect.poll(readNoteBFile).toContain(FIRST_DIAGRAM)
@@ -625,11 +735,7 @@ ${SYSTEM_OVERVIEW_DIAGRAM}
 
   await toggleRawMode(page, '.cm-content')
   const rawAfterRichMode = await getRawEditorContent(page)
-  expect(rawAfterRichMode).toContain(FIRST_DIAGRAM)
-  expect(rawAfterRichMode).toContain(REPORTED_THEME_DIAGRAM)
-  expect(rawAfterRichMode).toContain(INVALID_DIAGRAM)
-  expect(rawAfterRichMode).toContain(SECOND_DIAGRAM)
-  expect(rawAfterRichMode).toContain(SYSTEM_OVERVIEW_DIAGRAM)
+  expectRawContainsDiagrams(rawAfterRichMode, ROUND_TRIP_DIAGRAMS)
 
   await setRawEditorContent(page, rawAfterRichMode.replace(FIRST_DIAGRAM, UPDATED_FIRST_DIAGRAM))
   await expect.poll(readNoteBFile).toContain(UPDATED_FIRST_DIAGRAM)
@@ -643,11 +749,7 @@ ${SYSTEM_OVERVIEW_DIAGRAM}
   await toggleRawMode(page, '.cm-content')
 
   const reopenedRaw = await getRawEditorContent(page)
-  expect(reopenedRaw).toContain(UPDATED_FIRST_DIAGRAM)
-  expect(reopenedRaw).toContain(REPORTED_THEME_DIAGRAM)
-  expect(reopenedRaw).toContain(INVALID_DIAGRAM)
-  expect(reopenedRaw).toContain(SECOND_DIAGRAM)
-  expect(reopenedRaw).toContain(SYSTEM_OVERVIEW_DIAGRAM)
+  expectRawContainsDiagrams(reopenedRaw, [UPDATED_FIRST_DIAGRAM, ...ROUND_TRIP_DIAGRAMS.slice(1)])
 })
 
 test('invalid reported Mermaid syntax recovers across source and AI panel rerenders', async ({ page }) => {
