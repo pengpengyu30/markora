@@ -35,44 +35,24 @@ jobs:
             exit 0
           fi
 
-          cp -a .github/workflows /tmp/my-workflows
+          # Resolve only workflow conflicts, keeping the original main workflow tree.
+          # Commit after restoration so no separate (possibly empty) commit is needed.
+          local_head=$(git rev-parse HEAD)
+          if ! git merge --no-ff --no-commit upstream/main; then
+            if ! git rev-parse --verify -q MERGE_HEAD >/dev/null || [[ -z "$(git ls-files -u)" ]]; then
+              echo "::error::Upstream merge failed before conflict resolution"
+              exit 1
+            fi
+          fi
 
-          git merge -X theirs --no-edit upstream/main || {
-            git diff --name-only --diff-filter=U | while IFS= read -r file; do
-              git rm -f -- "$file"
-            done
+          git rm -rf --ignore-unmatch -- .github/workflows
+          git restore --source="$local_head" --staged --worktree -- .github/workflows
 
-            git commit --no-edit
-          }
+          if [[ -n "$(git ls-files -u)" ]]; then
+            echo "::error::Unresolved conflicts outside .github/workflows"
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
 
-          git rm -rf .github/workflows || true
-
-          mkdir -p .github/workflows
-          cp -a /tmp/my-workflows/. .github/workflows/
-
-          git add .github/workflows
-          git commit -m "Keep local GitHub workflows"
-
+          git commit --no-edit
           git push origin main
-
-#       - name: Merge upstream main
-#         run: |
-#           git config user.name "github-actions[bot]"
-#           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-# 
-#           git remote add upstream https://github.com/refactoringhq/tolaria.git
-#           git fetch upstream main
-# 
-#           if git merge-base --is-ancestor upstream/main HEAD; then
-#             echo "main is already up to date with upstream/main"
-#             exit 0
-#           fi
-# 
-#           git merge -X theirs --no-edit upstream/main || {
-#             git diff --name-only --diff-filter=U | while read file; do
-#               git rm -f -- "$file"
-#             done
-# 
-#             git commit --no-edit
-#           }
-#           git push origin main
