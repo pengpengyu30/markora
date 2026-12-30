@@ -48,16 +48,27 @@ Only installation-local preferences and the registered Project list live outside
 The local Git layer is path-scoped and used for recovery snapshots only; the filesystem remains
 authoritative.
 
-## Requirements
+## Install on Apple Silicon
+
+Download the versioned `Markora-*-arm64.dmg` and matching `.sha256` from
+[GitHub Releases](https://github.com/pengpengyu30/markora/releases). In the download directory, run
+`shasum -a 256 -c Markora-<version>-arm64.dmg.sha256` (substitute the actual filename).
+Open the verified DMG and drag Markora to Applications. Node.js, pnpm, and Rust are not needed for
+installation. The app is ad-hoc signed, not notarized by Apple. If macOS blocks the first launch,
+verify the download and follow Apple's [Open Anyway instructions](https://support.apple.com/en-us/102445)
+in System Settings > Privacy & Security if you trust the app. Do not disable Gatekeeper or SIP.
+A managed Mac may prohibit this exception.
+
+## Development requirements
 
 - Node.js 20 or newer;
 - pnpm 10;
 - Rust stable and the Tauri prerequisites;
 - an Apple Silicon Mac for the included ARM64 build helpers.
 
-## Install
+## Build from source
 
-Markora is built locally from source.
+For development, build Markora locally from source.
 
 ```bash
 git clone https://github.com/pengpengyu30/markora.git
@@ -85,6 +96,27 @@ chmod +x scripts/build-macos-arm64.local scripts/run-macos-arm64.local
 ./scripts/build-macos-arm64.local
 ./scripts/run-macos-arm64.local
 ```
+
+## GitHub Actions release builds
+
+Only `develop` is eligible for packaging. In Actions, choose **Build Markora macOS ARM64**,
+select `develop`, and leave `release_tag` blank to download the DMG and checksum from the run's
+Artifacts section. No public Release is created in this mode.
+
+To publish, create a stable `vYYYY-MM-DD` tag on the intended `develop` commit (UTC date, not in
+the future), then push that tag. For example:
+
+```bash
+git switch develop
+git pull --ff-only origin develop
+git tag -a v2026-12-30 -m 'Markora release'
+git push origin v2026-12-30
+```
+
+Alternatively, manually dispatch the workflow from `develop` with an existing valid `release_tag`.
+The workflow verifies the tag is in `develop` history and builds its exact commit. A successful
+build publishes the DMG and checksum to GitHub Releases. An existing release is never overwritten;
+review it before retrying. `main` and the upstream sync workflow are not involved.
 
 ## Validation
 

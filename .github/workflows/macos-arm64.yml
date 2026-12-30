@@ -1,0 +1,164 @@
+name: Build Markora macOS ARM64
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing stable tag (vYYYY-MM-DD) to publish; leave blank for an artifact-only develop build'
+        required: false
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: (github.event_name == 'push' && !github.event.deleted) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop')
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.source.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.2'
+      - name: Validate release source
+        id: source
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          git fetch origin +refs/heads/develop:refs/remotes/origin/develop --tags
+          node scripts/macos-release-source.mjs >> "$GITHUB_OUTPUT"
+      - name: Checkout verified commit
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: git checkout --detach "$SOURCE_COMMIT"
+      - name: Validate production identity and version
+        id: config
+        env:
+          TAG_VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
+          const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'))
+          if (config.productName !== 'Markora' || config.identifier !== 'io.github.pengpengyu30.markora') {
+            throw new Error('Refusing to package a non-Markora production configuration')
+          }
+          const version = process.env.TAG_VERSION || config.version
+          if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid production version')
+          writeFileSync(process.env.RUNNER_TEMP + '/markora-release.json', JSON.stringify({
+            version,
+            bundle: { createUpdaterArtifacts: false, macOS: { signingIdentity: '-' } },
+          }))
+          appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + version + '\n')
+          NODE
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.33.0'
+          run_install: false
+      - name: Install Rust ARM64 toolchain
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal --target aarch64-apple-darwin
+          rustup override set 1.93.0
+          rustc -vV
+      - name: Install locked dependencies
+        env:
+          HUSKY: '0'
+        run: pnpm install --frozen-lockfile
+      - name: Validate source
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          pnpm lint
+          pnpm exec tsc --noEmit
+          pnpm test
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build production DMG
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          pnpm tauri build --target aarch64-apple-darwin --bundles dmg --config "$RUNNER_TEMP/markora-release.json"
+          git diff --exit-code -- pnpm-lock.yaml src-tauri/Cargo.lock
+      - name: Verify DMG, bundle identity, version and signature
+        env:
+          VERSION: ${{ steps.config.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+          dmgs=("$bundle"/*.dmg)
+          test "${#dmgs[@]}" -eq 1
+          test -f "${dmgs[0]}"
+          dmg="${dmgs[0]}"
+          hdiutil verify "$dmg"
+          mount_dir="$(mktemp -d)"
+          trap 'hdiutil detach "$mount_dir" >/dev/null 2>&1 || true; rmdir "$mount_dir" || true' EXIT
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_dir"
+          app="$mount_dir/Markora.app"
+          plist="$app/Contents/Info.plist"
+          binary="$app/Contents/MacOS/markora"
+          test -x "$binary"
+          test "$(lipo -archs "$binary")" = arm64
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = io.github.pengpengyu30.markora
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$VERSION"
+          codesign --verify --deep --strict "$app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -F 'Signature=adhoc'
+          mkdir -p "$RUNNER_TEMP/markora-artifacts"
+          name="Markora-$VERSION-arm64.dmg"
+          cp "$dmg" "$RUNNER_TEMP/markora-artifacts/$name"
+          cd "$RUNNER_TEMP/markora-artifacts"
+          shasum -a 256 "$name" > "$name.sha256"
+          shasum -a 256 -c "$name.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: markora-macos-arm64
+          path: ${{ runner.temp }}/markora-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: markora-release-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: markora-macos-arm64
+          path: artifacts
+      - name: Publish verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          refs="$(git ls-remote "$remote" "refs/tags/$TAG" "refs/tags/$TAG^{}")"
+          actual="$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { direct=$1 } $2 == ref "^{}" { peeled=$1 } END { print (peeled ? peeled : direct) }')"
+          test "$actual" = "$SOURCE_COMMIT"
+          cd artifacts
+          sha256sum -c -- *.dmg.sha256
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; review it before retrying."
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Markora $TAG" --generate-notes \
+            --notes "Native Apple Silicon DMG; ad-hoc signed, not Apple notarized. Verify the SHA-256 checksum before installing." \
+            -- *.dmg *.dmg.sha256
