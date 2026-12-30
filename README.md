@@ -103,14 +103,16 @@ Only `develop` is eligible for packaging. In Actions, choose **Build Markora mac
 select `develop`, and leave `release_tag` blank to download the DMG and checksum from the run's
 Artifacts section. No public Release is created in this mode.
 
-To publish, create a stable `vYYYY-MM-DD` tag on the intended `develop` commit (UTC date, not in
-the future), then push that tag. For example:
+To publish, use a SemVer tag (`vMAJOR.MINOR.PATCH`, or `vMAJOR.MINOR.PATCH-alpha.N`,
+`-beta.N`, or `-rc.N`) on the intended `develop` commit. Update and commit the matching version in
+`package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`/`Cargo.lock` before tagging.
+Pre-release tags publish as GitHub pre-releases. For the first stable release:
 
 ```bash
 git switch develop
 git pull --ff-only origin develop
-git tag -a v2026-12-30 -m 'Markora release'
-git push origin v2026-12-30
+git tag -a v0.1.0 -m 'Markora release'
+git push origin v0.1.0
 ```
 
 Alternatively, manually dispatch the workflow from `develop` with an existing valid `release_tag`.
