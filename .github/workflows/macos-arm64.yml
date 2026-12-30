@@ -146,6 +146,15 @@ jobs:
       group: markora-release-${{ needs.build.outputs.tag }}
       cancel-in-progress: false
     steps:
+      # Use the workflow revision (develop for manual retries), not the old tagged build.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.2'
+      - name: Test release publication policy
+        run: node --test scripts/macos-release-publish.test.mjs
       - uses: actions/download-artifact@v4
         with:
           name: markora-macos-arm64
@@ -161,15 +170,4 @@ jobs:
           refs="$(git ls-remote "$remote" "refs/tags/$TAG" "refs/tags/$TAG^{}")"
           actual="$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$TAG" '$2 == ref { direct=$1 } $2 == ref "^{}" { peeled=$1 } END { print (peeled ? peeled : direct) }')"
           test "$actual" = "$SOURCE_COMMIT"
-          cd artifacts
-          sha256sum -c -- *.dmg.sha256
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists; review it before retrying."
-            exit 1
-          fi
-          release_flags=()
-          if [[ "$TAG" == *-* ]]; then release_flags+=(--prerelease); fi
-          gh release create "$TAG" "${release_flags[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Markora $TAG" --generate-notes \
-            --notes "Native Apple Silicon DMG; ad-hoc signed, not Apple notarized. Verify the SHA-256 checksum before installing." \
-            -- *.dmg *.dmg.sha256
+          node scripts/macos-release-publish.mjs artifacts

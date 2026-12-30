@@ -117,8 +117,11 @@ git push origin v0.1.0
 
 Alternatively, manually dispatch the workflow from `develop` with an existing valid `release_tag`.
 The workflow verifies the tag is in `develop` history and builds its exact commit. A successful
-build publishes the DMG and checksum to GitHub Releases. An existing release is never overwritten;
-review it before retrying. `main` and the upstream sync workflow are not involved.
+build publishes the DMG and checksum to GitHub Releases. Existing releases retain their notes and
+metadata: missing assets are attached, identical assets are skipped, and conflicting or unverifiable
+assets are rejected without overwriting. Existing drafts or mismatched release channels require
+manual review. After a workflow fix, dispatch from `develop` with the existing tag instead of
+rerunning an old workflow revision. `main` and the upstream sync workflow are not involved.
 
 ## Validation
 
