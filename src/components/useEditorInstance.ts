@@ -23,7 +23,6 @@ import { createImeCompositionKeyGuardExtension } from "./imeCompositionKeyGuardE
 import { createMarkdownHighlightShortcutExtension } from "./markdownHighlightShortcutExtension";
 import { RICH_EDITOR_BLOCKNOTE_PERFORMANCE_OPTIONS } from "./richEditorBlockNoteOptions";
 import { createRichEditorBlockSelectionExtension } from "./richEditorBlockSelectionExtension";
-import { createTolariaCollapsedSectionsExtension } from "./tolariaCollapsedSectionsDecorations";
 import { createRichEditorCodeBlockArrowNavigationExtension } from "./richEditorCodeBlockArrowNavigationExtension";
 import { createRichEditorCodeBlockShortcutExtension } from "./richEditorCodeBlockShortcutExtension";
 import { createRichEditorCodeBlockTabExtension } from "./richEditorCodeBlockTabExtension";
@@ -32,12 +31,14 @@ import { createRichEditorEmptyListNavigationExtension } from "./richEditorEmptyL
 import { createRichEditorMarkdownInputTransformExtension } from "./richEditorInputTransformExtension";
 import { createRichEditorListTabExtension } from "./richEditorListTabExtension";
 import { handleRemoteRichEditorPaste } from "./richEditorPaste";
+import { createRichEditorSafeBlockLiftExtension } from "./richEditorSafeBlockLift";
 import { createRichEditorTableEscapeExtension } from "./richEditorTableEscape";
 import { createRichEditorTableTabExtension } from "./richEditorTableTabExtension";
 import { createRichEditorTextDirectionExtension } from "./richEditorTextDirection";
 import { createRichEditorTextTabExtension } from "./richEditorTextTabExtension";
 import { createRichEditorTransformErrorRecoveryExtension } from "./richEditorTransformErrorRecoveryExtension";
 import { createTodoBlockShortcutExtension } from "./todoBlockShortcutExtension";
+import { createTolariaCollapsedSectionsExtension } from "./tolariaCollapsedSectionsDecorations";
 import type { ImageImportErrorHandler } from "./useEditorSetup";
 
 const EDITOR_BIDI_DOM_ATTRIBUTES = {
@@ -146,6 +147,7 @@ export function useEditorInstance({
 			createRichEditorEmptyListNavigationExtension(),
 			createRichEditorCodeBlockTabExtension(),
 			createRichEditorListTabExtension(),
+			createRichEditorSafeBlockLiftExtension(),
 			createRichEditorTableTabExtension(),
 			createRichEditorTextTabExtension(),
 			createRichEditorCodeBlockShortcutExtension(),

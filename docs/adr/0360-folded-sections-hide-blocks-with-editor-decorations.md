@@ -18,8 +18,8 @@ Measured on the Linux app under Xvfb (agent-claude, the Linux render gate of ADR
 ## Decision
 
 - A ProseMirror plugin (`createTolariaCollapsedSectionsExtension`, registered with the rich editor) keeps the set of hidden blocks and renders it as node decorations that set `data-tolaria-collapsed-hidden` on each hidden block's outer element. The collapsed-sections stylesheet hides all of them with one rule.
-- The renderer still decides what is hidden, from the document and the rendered blocks as before, and pushes a new set with a meta-only transaction (no document change, not in undo history, no `onChange`) only when the set differs. Between pushes, edits map the decorations.
-- The stylesheet keeps the per-heading rules of the collapsed headings' `...` button and its hover state: a handful of rules, one per collapsed heading.
+- The renderer still decides what is hidden, from the document and the rendered blocks as before, and pushes a new set with a meta-only transaction (no document change, not in undo history, no `onChange`) only when the set differs. Inline edits map the decorations without scanning the document. Structural edits rebuild the markers by ID, including replacements that reuse an ID. A version counter tells the renderer to check boundaries even when more typing arrives before the next frame.
+- The plugin marks collapsed headings with `data-tolaria-collapsed-heading`. The ellipsis and its hover state each use one rule across all folds. The hovered inline element carries the hover marker.
 - The stylesheet is written only when its text changes.
 - An editor created without the plugin still gets the per-block selectors, so folding keeps working there.
 

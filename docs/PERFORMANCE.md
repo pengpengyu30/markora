@@ -93,7 +93,8 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   records `openStallMs`, the longest gap between animation frames while it opens, with a
   500 ms budget. It is one sample per open, too noisy to compare with `main`, so
   `"compareToMain": false` leaves it to that budget alone.
-- Folded long notes (TOL-689): the `folded` launch types the 1,000- and 2,500-block notes
+- Folded long notes (TOL-689): the `folded` check types the 1,000-block note and the
+  separate `folded-2500` check types the 2,500-block note
   with nothing folded, then with 3 of their 10 sections folded through the side-menu caret.
   See "Typing in a long note with folded headings" below.
 - Scrolling at 1920×1080: 40 wheel ticks down and 40 up over the long note and over the note
@@ -106,7 +107,8 @@ every required check for that reason. `scripts/linux-render-perf.mjs` closes the
   can run slower, and that must not always be the candidate. The gate measures a private
   stripped copy of the candidate, stripped like the stored `main` builds, so another worktree
   that rebuilds into a shared `CARGO_TARGET_DIR` cannot swap it mid-run. A scenario that fails is
-  measured up to three times and each build keeps the fastest attempt of each metric (a
+  measured up to three times. Fold comparisons keep a complete pair as described below.
+  Other cases keep the fastest attempt of each metric (a
   code-block case has two: typing and the note-open stall, ADR 0331). Noise only slows a
   run down, while a real regression is slow in every attempt. The budgets read those fastest
   attempts. The rise versus `main` compares the two builds of the same attempt, which ran back
@@ -164,7 +166,7 @@ Where it runs, with no manual parameter:
 
 `test-results/linux-render-perf/` holds `report.md`, `report.json` and one screenshot per
 launch. The report lists host facts (CPU, cores, WebKitGTK version, load, Xvfb, GPU,
-Wayland). `--diagnostics` adds two launches that never gate: 1920×1080 at HiDPI scale 2
+Wayland). `--diagnostics` adds the 2,500-block fold comparison and two extra display configurations: 1920×1080 at HiDPI scale 2
 (`GDK_SCALE=2` on a 3840×2160 Xvfb screen) and the accelerated override
 (`WEBKIT_DISABLE_*=0`). On a host with no GPU the override falls back to Mesa software GL and
 is slower than CPU paint, so only a real Linux device can show the GPU path is faster.
@@ -310,7 +312,7 @@ GitHub issue 1424 measured typing in a long note slowing down with every folded 
 199 ms per key at 1,000 blocks and 754 ms at 2,500 in a macOS WKWebView, against 7 and 13 ms
 with nothing folded. The folded sections were hidden by one generated selector per hidden
 block, and every restyle of the note matched each block against all of them. ADR 0360 hides
-them with editor decorations and one rule instead. ADR 0361 adds two launches at 1920×1080 with CPU painting. The routine gate runs
+them with editor decorations and one rule instead. ADR 0361 adds two comparisons at 1920×1080 with CPU painting. The routine gate runs
 `folded` at 1,000 blocks. Run `folded-2500` separately to check the larger note.
 
 | Scenario | Note |
@@ -320,11 +322,15 @@ them with editor decorations and one rule instead. ADR 0361 adds two launches at
 | `typing-fold-open-2500-1920x1080` | 10 sections, 2,500 blocks, nothing folded (report-only) |
 | `typing-fold-folded-2500-1920x1080` | the same note with sections 2, 5 and 8 folded |
 
+Each state starts in a fresh app with a fresh copy of the same vault. This keeps the
+57 keystrokes, undo history and save activity of the open run out of the folded run.
+Retries repeat both states as a pair.
+
 Keys go at the end of the last paragraph of section 10, which is never folded, one at a time
 as in the other typing cases. The folds are made the way a user makes them: hover the heading,
 click the caret in the side menu. Each folded case fails the gate when its p50 or p95 passes
 its threshold, when its p50 is more than 1.5 times the p50 of the same note unfolded in the
-same launch (`relativeToScenario`, `maxRatio`), or when it rises versus `main`. The unfolded
+same attempt (`relativeToScenario`, `maxRatio`), or when it rises versus `main`. The unfolded
 cases are report-only and never compared with `main`. Long tasks are only reported: every key
 in a 2,500-block note takes over 100 ms, folded or not.
 
@@ -368,7 +374,14 @@ The 4-second rows are a different, older stall: the 2,500-block note sometimes t
 It hit the unfolded case in 5 of 13 repeats and the folded case once (run 2, where both were
 slow), and it ends when the note is opened again. The thresholds leave those runs out. The gate
 copes with it: a stalled unfolded case only lowers the ratio, and a folded case that stalls is
-measured again up to three times, keeping its fastest attempt. Its cause is not known yet.
+measured up to three times. The cause of the stall is still unknown.
+
+Keep both measurements from one attempt. Prefer an attempt that clears the sample count,
+median, p95 and ratio checks together. Break ties with the lower folded median.
+For example, a 72 ms median with a 171 ms p95 fails the 1,000-block check even if its
+median beats a passing retry. If every attempt fails a check, the gate still fails.
+The JSON report includes the individual attempt pairs for diagnosing these failures.
+The comparison with the cached main build still uses the original back-to-back pairs.
 
 The combined launch timed out in CircleCI after three attempts. Each attempt also
 ran the 2,500-block case on the cached build, where one folded key took several
